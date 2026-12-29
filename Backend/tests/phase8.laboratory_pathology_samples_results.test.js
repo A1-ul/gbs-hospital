@@ -14,6 +14,7 @@ const prisma = require("../src/core/database/prisma.client");
 
 describe("Phase 8: Laboratory Diagnostics, Specimen Barcode Accessioning, Panic Engine & Verification", () => {
     let devToken;
+    let adminToken;
     let labTechToken;
     let labTechUser;
     let testHospital;
@@ -37,6 +38,16 @@ describe("Phase 8: Laboratory Diagnostics, Specimen Barcode Accessioning, Panic 
         expect(devLoginRes.status).toBe(200);
         devToken = devLoginRes.body.data.token;
         expect(devToken).toBeDefined();
+
+        const adminLoginRes = await request(app)
+            .post("/api/v1/auth/login")
+            .send({
+                email: "admin@gbs.com",
+                password: process.env.BOOTSTRAP_ADMIN_PASSWORD || "Admin123"
+            });
+        expect(adminLoginRes.status).toBe(200);
+        adminToken = adminLoginRes.body.data.token;
+        expect(adminToken).toBeDefined();
 
         // 2. Fetch or create test hospital
         testHospital = await prisma.hospital.findFirst({
@@ -73,7 +84,7 @@ describe("Phase 8: Laboratory Diagnostics, Specimen Barcode Accessioning, Panic 
 
         const approveRes = await request(app)
             .patch(`/api/v1/users/${techId}/approve`)
-            .set("Authorization", `Bearer ${devToken}`);
+            .set("Authorization", `Bearer ${adminToken}`);
         expect(approveRes.status).toBe(200);
 
         const techLogin = await request(app)

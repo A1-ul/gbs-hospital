@@ -10,6 +10,7 @@ LOCATION: prisma/seed.js
 ====================================================
 */
 
+require("dotenv").config();
 const { PrismaClient } = require("@prisma/client");
 const bcrypt = require("bcrypt");
 const { ALL_ROLES } = require("../src/config/roles");

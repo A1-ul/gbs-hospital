@@ -81,5 +81,11 @@ Authoritative machine-readable manifest: `.build/deployment-registry.json` | Liv
 | **Database Connection Status** | Verified live via `SELECT 1` probe (`gbs-hospital-db` — PostgreSQL 16) |
 | **Hosting Plan** | Render Web Service (`free` / `frankfurt`) + Managed PostgreSQL 16 (**Render-Only Policy — Zero Vercel/Netlify/Railway**) |
 
+## 8. Latest Pre-Push Production Readiness Verification (2026-12-26)
+- **Zero Hardcoded Sample Actors / Mock Data**: Verified across `Frontend/src/` and `Backend/src/` (Smoke Test #25 + live session identity resolver).
+- **Frontend Production Build & Automated Suite**: Vite `1,623` modules (`0` errors) | **`50/50`** tests PASSED (`0` hover tooltips, `0` native popups, `100%` API route parity).
+- **Backend Automated Regression (PostgreSQL 16)**: **`49/49`** Jest suites — **`421/421`** tests PASSED (`0` failures, `38` route files, `483` active API endpoints, `126` Prisma models, `0` ESM violations).
+- **Render & GitHub CI/CD Parity**: `render.yaml` (`autoDeploy: true`, branch `main`) + `.github/workflows/ci-render-deploy.yml` verified; ready for `git commit` & `git push origin main` upon owner approval.
+
 
 

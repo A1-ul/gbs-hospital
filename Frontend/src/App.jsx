@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Header, { ROLES, ROLE_CATEGORIES } from './components/Header';
 import RoleLoginModal from './components/RoleLoginModal';
+import MainLoginPage from './components/MainLoginPage';
 import DeveloperPortalGate from './components/DeveloperPortalGate';
 import UniversalDetailPage from './components/UniversalDetailPage';
 import SystemFeedbackBrain from './components/SystemFeedbackBrain';
@@ -10,6 +11,8 @@ import CallCenterModal from './components/CallCenterModal';
 import IncomingCallBanner from './components/IncomingCallBanner';
 import LiveMediaRoomModal from './components/LiveMediaRoomModal';
 import HospitalMembershipCardModal from './components/HospitalMembershipCardModal';
+import RolePresentationVoiceAssistant from './components/RolePresentationVoiceAssistant';
+import AttendanceSecurityPanel from './components/AttendanceSecurityPanel';
 
 const MODULE_BACKGROUND_MAP = {
   OVERVIEW: '/assets/images/hospital_hero_exterior.jpg',
@@ -263,8 +266,10 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [showOperatingGuide, setShowOperatingGuide] = useState(false);
+  const [showVoiceGuideModal, setShowVoiceGuideModal] = useState(false);
   const [showAllTabsModal, setShowAllTabsModal] = useState(false);
   const [showCallCenter, setShowCallCenter] = useState(false);
+  const [showAttendanceModal, setShowAttendanceModal] = useState(false);
   const [activeMediaSession, setActiveMediaSession] = useState(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [answeringCall, setAnsweringCall] = useState(false);
@@ -874,22 +879,6 @@ export default function App() {
     setActiveModule(targetMod, { role: r });
   };
 
-  // Hidden Unlisted Developer Access Gate (/developer-portal)
-  if (activeModule === 'DEVELOPER_PORTAL' && !isDeveloperAuthenticated) {
-    return (
-      <DeveloperPortalGate
-        onDeveloperAuthenticated={(devUser) => {
-          setCurrentUser(devUser);
-          setCurrentRole('DEVELOPER');
-          setIsDeveloperMfaVerified(true);
-          setActiveModule('DEVELOPER_NOC');
-          loadGlobalOverview();
-        }}
-        onExitPortal={() => setActiveModule('OVERVIEW')}
-      />
-    );
-  }
-
   // Global Real-Time Voice/Video Calling & Incoming Ring Listener (SSE + Polling Fallback)
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -1009,6 +998,71 @@ export default function App() {
       ? (ROLE_BACKGROUND_MAP[currentRole] || MODULE_BACKGROUND_MAP.OVERVIEW)
       : (MODULE_BACKGROUND_MAP[activeModule] || ROLE_BACKGROUND_MAP[currentRole] || MODULE_BACKGROUND_MAP.OVERVIEW);
 
+  // Hidden Unlisted Developer Access Gate (/developer-portal or discreet Main Login trigger)
+  if (activeModule === 'DEVELOPER_PORTAL' && !isDeveloperAuthenticated) {
+    return (
+      <>
+        <DeveloperPortalGate
+          onDeveloperAuthenticated={(devUser) => {
+            setCurrentUser(devUser);
+            setCurrentRole('DEVELOPER');
+            setIsDeveloperMfaVerified(true);
+            setActiveModule('DEVELOPER_NOC');
+            loadGlobalOverview();
+          }}
+          onExitPortal={() => setActiveModule('OVERVIEW')}
+        />
+        <SystemFeedbackBrain currentRole="DEVELOPER" activeModule="DEVELOPER_PORTAL" />
+      </>
+    );
+  }
+
+  // Dedicated Real-Life-Image Main Login Page (with Hidden Developer Entry) for unauthenticated sessions
+  if (!currentUser) {
+    return (
+      <>
+        <MainLoginPage
+          initialRole={loginModalRole || currentRole}
+          demoModeEnabled={demoModeEnabled}
+          facilityBranding={facilityBranding}
+          onOpenDeveloperPortal={() => setActiveModule('DEVELOPER_PORTAL')}
+          onLoginSuccess={(user) => {
+            setCurrentUser(user);
+            setDemoQuota(
+              user?.isDemoSession
+                ? user.demoQuota || {
+                    isDemoSession: true,
+                    entriesUsed: 0,
+                    maxEntries: 10,
+                    remaining: 10,
+                    limitReached: false
+                  }
+                : null
+            );
+            if (user.role) {
+              setCurrentRole(user.role);
+              if (typeof window !== 'undefined') localStorage.setItem('gbs_role', user.role);
+              setActiveModule(getDefaultModuleForRole(user.role), { role: user.role });
+            }
+            if (typeof window !== 'undefined' && typeof window.gbsBrainNotify === 'function') {
+              window.gbsBrainNotify({
+                type: 'success',
+                method: 'AUTH',
+                title: `Welcome, ${user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : user.email}`,
+                message: `Signed into your ${user.role} dashboard. Everything is ready.`,
+                role: user.role || currentRole,
+                module: getDefaultModuleForRole(user.role),
+                forceToast: true,
+              });
+            }
+            loadGlobalOverview();
+          }}
+        />
+        <SystemFeedbackBrain currentRole={currentRole} activeModule="MAIN_LOGIN" />
+      </>
+    );
+  }
+
   return (
     <div data-role={currentRole} style={{ position: 'relative', minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'transparent' }}>
       {/* Full-Page Real-Life Dashboard Background Layer */}
@@ -1040,6 +1094,7 @@ export default function App() {
           onOpenCallCenter={() => setShowCallCenter(true)}
           incomingCallsCount={incomingCall ? 1 : 0}
           onOpenMyIdCard={openMyMembershipCard}
+          onOpenAttendanceSecurity={() => setShowAttendanceModal(true)}
         />
       </div>
 
@@ -1112,6 +1167,15 @@ export default function App() {
                 aria-label="Open full organized directory of all departments, sub-tabs, and staff portals"
               >
                 <Layers size={13} /> {t('nav.allTabs', 'All Tabs & Menu')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowVoiceGuideModal(true)}
+                className="btn-gold"
+                style={{ padding: '3px 10px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                aria-label="Open Role Presentational Walkthrough and AI Voice Assistant"
+              >
+                <Mic size={13} /> Voice &amp; Video Guide
               </button>
               <button
                 type="button"
@@ -1868,6 +1932,26 @@ export default function App() {
           onSessionEnded={() => setActiveMediaSession(null)}
         />
       )}
+
+      {/* Interactive Role Presentational Walkthrough & AI Voice Assistant */}
+      <RolePresentationVoiceAssistant
+        isOpen={showVoiceGuideModal}
+        onClose={() => setShowVoiceGuideModal(false)}
+        currentRole={currentRole}
+        isDeveloperAuthenticated={isDeveloperAuthenticated}
+        onNavigateModule={(modKey) => setActiveModule(modKey)}
+        facilityBranding={facilityBranding}
+        isDemoSession={Boolean(currentUser?.isDemoSession)}
+      />
+
+      {/* Geolocation-Restricted & Live Camera Staff Clock-In / Clock-Out Modal */}
+      <AttendanceSecurityPanel
+        mode="modal"
+        isOpen={showAttendanceModal}
+        onClose={() => setShowAttendanceModal(false)}
+        currentUser={currentUser}
+        currentRole={currentRole}
+      />
 
       {/* Central GBS System Feedback Brain */}
       <SystemFeedbackBrain currentRole={currentRole} activeModule={activeModule} />

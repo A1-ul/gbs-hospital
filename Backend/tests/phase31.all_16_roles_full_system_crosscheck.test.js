@@ -117,7 +117,11 @@ describe("Phase 31: Full 16-Role Dashboard-by-Dashboard End-to-End Cross-Check &
         // Acquire tokens for all remaining 14 Blueprint roles
         for (const roleDef of ROLE_ACCOUNT_MAP) {
             if (!tokensByRole[roleDef.role]) {
-                tokensByRole[roleDef.role] = await acquireRoleToken(roleDef, tokensByRole.ADMINISTRATOR);
+                const approverToken =
+                    roleDef.role === "ADMINISTRATOR"
+                        ? tokensByRole.DEVELOPER
+                        : tokensByRole.ADMINISTRATOR;
+                tokensByRole[roleDef.role] = await acquireRoleToken(roleDef, approverToken);
             }
         }
     }, 60000);

@@ -40,7 +40,7 @@ describe("Phase 40: File 3 — Full-Module GBS-RCCE Coverage & Audit Chain Integ
             }),
             request(app).post("/api/v1/auth/login").send({
                 email: process.env.DEVELOPER_ROOT_EMAIL || "gabosei48@gmail.com",
-                password: process.env.DEVELOPER_ROOT_PASSWORD || "CiTestDevPassword2026!"
+                password: process.env.DEVELOPER_ROOT_PASSWORD || "DevBootstrap123!"
             })
         ]);
 

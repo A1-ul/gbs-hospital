@@ -14,6 +14,7 @@ const prisma = require("../src/core/database/prisma.client");
 
 describe("Phase 9: Radiology, PACS Imaging, DICOM Metadata, Modality Worklists & Diagnostic Reporting", () => {
     let devToken;
+    let adminToken;
     let radiologistToken;
     let radiologistUser;
     let doctorToken;
@@ -43,6 +44,16 @@ describe("Phase 9: Radiology, PACS Imaging, DICOM Metadata, Modality Worklists &
         expect(devLoginRes.status).toBe(200);
         devToken = devLoginRes.body.data.token;
         expect(devToken).toBeDefined();
+
+        const adminLoginRes = await request(app)
+            .post("/api/v1/auth/login")
+            .send({
+                email: "admin@gbs.com",
+                password: process.env.BOOTSTRAP_ADMIN_PASSWORD || "Admin123"
+            });
+        expect(adminLoginRes.status).toBe(200);
+        adminToken = adminLoginRes.body.data.token;
+        expect(adminToken).toBeDefined();
 
         // 2. Fetch or create test hospital
         testHospital = await prisma.hospital.findFirst({
@@ -79,7 +90,7 @@ describe("Phase 9: Radiology, PACS Imaging, DICOM Metadata, Modality Worklists &
 
         const approveRadRes = await request(app)
             .patch(`/api/v1/users/${radId}/approve`)
-            .set("Authorization", `Bearer ${devToken}`);
+            .set("Authorization", `Bearer ${adminToken}`);
         expect(approveRadRes.status).toBe(200);
 
         const radLogin = await request(app)
@@ -108,7 +119,7 @@ describe("Phase 9: Radiology, PACS Imaging, DICOM Metadata, Modality Worklists &
 
         const approveDocRes = await request(app)
             .patch(`/api/v1/users/${docId}/approve`)
-            .set("Authorization", `Bearer ${devToken}`);
+            .set("Authorization", `Bearer ${adminToken}`);
         expect(approveDocRes.status).toBe(200);
 
         const docLogin = await request(app)

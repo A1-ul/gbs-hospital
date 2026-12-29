@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 import { Video, Phone, FileText, Wrench, PlusCircle, RefreshCw, RotateCcw, Send, Archive, Eye } from 'lucide-react';
 
 export default function OperationsSuiteView({ onNavigateDetail, onOpenLiveMediaRoom }) {
+  const { t, activeLanguage } = useLocale();
   const openDetail = (payload) => {
     const fn = onNavigateDetail || (typeof window !== 'undefined' ? window.gbsNavigateDetail : null);
     if (typeof fn === 'function') fn(payload);

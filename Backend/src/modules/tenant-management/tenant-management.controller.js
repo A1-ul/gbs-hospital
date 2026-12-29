@@ -474,6 +474,93 @@ async function purgeDevelopmentTestData(req, res, next) {
     }
 }
 
+/**
+ * Verify Tenant Email & Phone Onboarding Stage
+ * POST /api/v1/tenants/:id/verify-contact
+ */
+async function verifyTenantContact(req, res, next) {
+    try {
+        const { id } = req.params;
+        const developerUserId = req.user.id;
+        const result = await tenantService.verifyTenantContact(id, req.body || {}, developerUserId);
+        return res.rcceSuccess("RECORD_UPDATED", result, {
+            httpStatus: 200,
+            message: result.message
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+/**
+ * Reset Tenant Administrator Password & Active Sessions
+ * POST /api/v1/tenants/:id/reset-admin
+ */
+async function resetTenantAdministrator(req, res, next) {
+    try {
+        const { id } = req.params;
+        const developerUserId = req.user.id;
+        const result = await tenantService.resetTenantAdministrator(id, req.body || {}, developerUserId);
+        return res.rcceSuccess("RECORD_UPDATED", result, {
+            httpStatus: 200,
+            message: result.message
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+/**
+ * Reset Tenant Subscription to Fresh Cycle
+ * POST /api/v1/tenants/:id/reset-subscription
+ */
+async function resetTenantSubscription(req, res, next) {
+    try {
+        const { id } = req.params;
+        const developerUserId = req.user.id;
+        const result = await tenantService.resetTenantSubscription(id, req.body || {}, developerUserId);
+        return res.rcceSuccess("RECORD_UPDATED", result, {
+            httpStatus: 200,
+            message: result.message
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+/**
+ * Get Tenant Usage, Storage & Health Telemetry
+ * GET /api/v1/tenants/:id/usage
+ */
+async function getTenantUsageAndStorage(req, res, next) {
+    try {
+        const { id } = req.params;
+        const result = await tenantService.getTenantUsageAndStorage(id);
+        return res.status(200).json({
+            success: true,
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+/**
+ * Enterprise Tenant Analytics Center
+ * GET /api/v1/tenants/analytics/summary
+ */
+async function getTenantAnalyticsCenter(req, res, next) {
+    try {
+        const result = await tenantService.getTenantAnalyticsCenter();
+        return res.status(200).json({
+            success: true,
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     registerTenant,
     getDeveloperConsoleSummary,
@@ -489,6 +576,11 @@ module.exports = {
     getMessages,
     initiateVideoCall,
     updateTenantLifecycleStatus,
+    verifyTenantContact,
+    resetTenantAdministrator,
+    resetTenantSubscription,
+    getTenantUsageAndStorage,
+    getTenantAnalyticsCenter,
     getEnvironmentAndDataIdentification,
     listDatabaseBackups,
     createDatabaseBackup,

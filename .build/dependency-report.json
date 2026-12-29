@@ -4,25 +4,28 @@
     "moduleSystem": "commonjs",
     "express": "^5.1.0",
     "database": "postgresql-16-prisma-6.19.3",
-    "prismaModels": 126,
-    "activeRouteFiles": 36,
-    "activeRouteEndpoints": 455,
+    "prismaModels": 133,
+    "activeRouteFiles": 38,
+    "activeRouteEndpoints": 503,
     "testRunner": "jest@29.7.0 + supertest@7.0.0 (global Prisma teardown enabled)",
     "optionalExternalAdapters": [
       "redis/bullmq (fallback: PostgreSQL queue)",
       "smtp",
       "sms",
       "paystack/hubtel/momo/stripe"
-    ]
+    ],
+    "jestSuites": 52
   },
   "frontend": {
     "status": "operational_production_bundle_verified",
     "framework": "react@18.3.1",
     "bundler": "vite@5.4.11",
     "icons": "lucide-react@0.468.0",
-    "transformedModules": 1609,
-    "smokeTestsPassed": 7,
-    "packageJsonEmpty": false
+    "transformedModules": 1627,
+    "smokeTestsPassed": 28,
+    "packageJsonEmpty": false,
+    "totalTestsPassed": 61,
+    "testFiles": 8
   },
-  "lastVerified": "2026-11-28T10:15:00.000Z"
+  "lastVerified": "2026-12-29T23:00:12.286Z"
 }

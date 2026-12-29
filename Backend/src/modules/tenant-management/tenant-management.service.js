@@ -27,6 +27,8 @@ async function registerTenant(data) {
         name: data.name || data.institutionName,
         officialEmail: data.officialEmail || data.administratorEmail,
         officialPhone: data.officialPhone || data.phone || data.administratorPhone,
+        licenseNumber: data.licenseNumber || data.businessLicenseNumber || null,
+        taxId: data.taxId || data.taxIdentificationNumber || null,
         adminName: data.adminName || data.administratorName || data.representativeName,
         adminEmail: data.adminEmail || data.administratorEmail,
         adminPhone: data.adminPhone || data.administratorPhone || data.officialPhone
@@ -1036,6 +1038,411 @@ async function updateTenantLifecycleStatus(tenantIdentifier, { action, reason },
     };
 }
 
+/**
+ * Verify Tenant Email & Phone Onboarding Stage
+ * Strictly under Developer Authority
+ */
+async function verifyTenantContact(tenantIdentifier, { emailVerified = true, phoneVerified = true, notes } = {}, developerUserId) {
+    const tenant = await prisma.tenant.findFirst({
+        where: {
+            OR: [{ id: tenantIdentifier }, { tenantId: tenantIdentifier }, { tenantCode: tenantIdentifier }]
+        }
+    });
+    if (!tenant) throw new AppError("Tenant not found", 404, "TENANT_NOT_FOUND");
+
+    const bothVerified = Boolean(emailVerified) && Boolean(phoneVerified);
+    const nextStatus =
+        tenant.status === "PENDING" || tenant.status === "VERIFICATION_REQUIRED"
+            ? (bothVerified ? "APPROVED" : "VERIFICATION_REQUIRED")
+            : tenant.status;
+
+    const updated = await prisma.$transaction(async (tx) => {
+        const res = await tx.tenant.update({
+            where: { id: tenant.id },
+            data: { status: nextStatus }
+        });
+
+        await tx.auditLog.create({
+            data: {
+                userId: developerUserId || null,
+                role: "DEVELOPER",
+                action: "TENANT_CONTACT_VERIFIED",
+                module: "TENANT_MANAGEMENT",
+                description: `Verified contact for ${tenant.name} (${tenant.tenantId}): emailVerified=${Boolean(emailVerified)}, phoneVerified=${Boolean(phoneVerified)}. ${notes || ""}`.trim()
+            }
+        });
+
+        return res;
+    });
+
+    return {
+        id: updated.id,
+        tenantId: updated.tenantId,
+        name: updated.name,
+        emailVerified: Boolean(emailVerified),
+        phoneVerified: Boolean(phoneVerified),
+        status: updated.status,
+        message: bothVerified
+            ? `Email & phone verified for ${updated.name}. Ready for provisioning.`
+            : `Partial contact verification recorded for ${updated.name}.`
+    };
+}
+
+/**
+ * Reset Tenant Institutional Administrator Password & Sessions
+ * Strictly under Developer Authority
+ */
+async function resetTenantAdministrator(tenantIdentifier, { newPassword } = {}, developerUserId) {
+    const tenant = await prisma.tenant.findFirst({
+        where: {
+            OR: [{ id: tenantIdentifier }, { tenantId: tenantIdentifier }, { tenantCode: tenantIdentifier }]
+        }
+    });
+    if (!tenant) throw new AppError("Tenant not found", 404, "TENANT_NOT_FOUND");
+
+    const candidateEmails = [tenant.representativeEmail, tenant.officialEmail]
+        .filter(Boolean)
+        .map((e) => String(e).trim().toLowerCase());
+
+    const adminUser = await prisma.user.findFirst({
+        where: {
+            email: { in: candidateEmails },
+            role: { name: "ADMINISTRATOR" }
+        },
+        include: { role: true }
+    });
+
+    if (!adminUser) {
+        throw new AppError("No institutional Administrator account linked to this tenant", 404, "TENANT_ADMIN_NOT_FOUND");
+    }
+
+    const crypto = require("crypto");
+    const generatedTempPassword = newPassword && String(newPassword).trim().length >= 8
+        ? String(newPassword).trim()
+        : `GbsAdmin#${crypto.randomBytes(4).toString("hex")}!`;
+
+    const hashedPassword = await hashPassword(generatedTempPassword);
+
+    await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+            where: { id: adminUser.id },
+            data: { password: hashedPassword }
+        });
+
+        await tx.session.deleteMany({
+            where: { userId: adminUser.id }
+        });
+
+        await tx.auditLog.create({
+            data: {
+                userId: developerUserId || null,
+                role: "DEVELOPER",
+                action: "TENANT_ADMIN_RESET_BY_DEVELOPER",
+                module: "TENANT_MANAGEMENT",
+                description: `Developer reset Administrator credentials and revoked active sessions for tenant ${tenant.tenantId} (${adminUser.email}).`
+            }
+        });
+    });
+
+    return {
+        tenantId: tenant.tenantId,
+        adminUserId: adminUser.id,
+        adminEmail: adminUser.email,
+        sessionsRevoked: true,
+        temporaryPasswordIssued: !newPassword,
+        temporaryPassword: newPassword ? undefined : generatedTempPassword,
+        message: `Administrator credentials reset and active sessions revoked for ${tenant.name}.`
+    };
+}
+
+/**
+ * Reset Tenant Subscription to a Fresh Cycle
+ * Strictly under Developer Authority
+ */
+async function resetTenantSubscription(tenantIdentifier, { plan = "ENTERPRISE_TRIAL", days = 30, price = 0, currency = "USD" } = {}, developerUserId) {
+    const tenant = await prisma.tenant.findFirst({
+        where: {
+            OR: [{ id: tenantIdentifier }, { tenantId: tenantIdentifier }, { tenantCode: tenantIdentifier }]
+        },
+        include: {
+            subscriptions: { orderBy: { createdAt: "desc" }, take: 1 }
+        }
+    });
+    if (!tenant) throw new AppError("Tenant not found", 404, "TENANT_NOT_FOUND");
+
+    const resolvedDays = Math.max(1, Number(days || 30));
+    const planUpper = String(plan || "ENTERPRISE_TRIAL").toUpperCase();
+    const isTrial = planUpper.includes("TRIAL");
+    const nextStatus = isTrial ? "ACTIVE_TRIAL" : "ACTIVE_PAID";
+    const now = new Date();
+    const freshEndDate = new Date(now.getTime() + resolvedDays * 86400 * 1000);
+    const activeSub = tenant.subscriptions[0];
+
+    const updatedSub = await prisma.$transaction(async (tx) => {
+        let sub;
+        if (activeSub) {
+            sub = await tx.tenantSubscription.update({
+                where: { id: activeSub.id },
+                data: {
+                    plan: planUpper,
+                    status: nextStatus,
+                    trialStartDate: now,
+                    trialEndDate: freshEndDate,
+                    subscriptionStartDate: isTrial ? null : now,
+                    subscriptionEndDate: isTrial ? null : freshEndDate,
+                    gracePeriodEndDate: null,
+                    price: Number(price || 0),
+                    currency: currency || activeSub.currency || "USD"
+                }
+            });
+        } else {
+            const subscriptionId = await generateSubscriptionIdentifier();
+            sub = await tx.tenantSubscription.create({
+                data: {
+                    subscriptionId,
+                    tenantId: tenant.id,
+                    plan: planUpper,
+                    status: nextStatus,
+                    trialStartDate: now,
+                    trialEndDate: freshEndDate,
+                    subscriptionStartDate: isTrial ? null : now,
+                    subscriptionEndDate: isTrial ? null : freshEndDate,
+                    price: Number(price || 0),
+                    currency: currency || "USD"
+                }
+            });
+        }
+
+        await tx.tenant.update({
+            where: { id: tenant.id },
+            data: {
+                status: nextStatus,
+                systemLocked: false,
+                lockReason: null,
+                lockedAt: null
+            }
+        });
+
+        await tx.auditLog.create({
+            data: {
+                userId: developerUserId || null,
+                role: "DEVELOPER",
+                action: "TENANT_SUBSCRIPTION_RESET",
+                module: "TENANT_MANAGEMENT",
+                description: `Developer reset subscription for ${tenant.tenantId} to fresh ${planUpper} (${resolvedDays} days, ends ${freshEndDate.toISOString()}).`
+            }
+        });
+
+        return sub;
+    });
+
+    const countdown = calculateCountdown(updatedSub, false);
+
+    return {
+        tenantId: tenant.tenantId,
+        subscriptionId: updatedSub.subscriptionId,
+        plan: updatedSub.plan,
+        status: updatedSub.status,
+        trialStartDate: updatedSub.trialStartDate,
+        trialEndDate: updatedSub.trialEndDate,
+        countdown,
+        message: `Subscription reset cleanly to ${updatedSub.plan} (${resolvedDays} days).`
+    };
+}
+
+/**
+ * View Live Tenant Usage, Storage & Health Telemetry
+ * Strictly under Developer Authority
+ */
+async function getTenantUsageAndStorage(tenantIdentifier) {
+    const tenant = await prisma.tenant.findFirst({
+        where: {
+            OR: [{ id: tenantIdentifier }, { tenantId: tenantIdentifier }, { tenantCode: tenantIdentifier }]
+        },
+        include: {
+            hospital: true,
+            subscriptions: { orderBy: { createdAt: "desc" }, take: 1 },
+            locationPings: { orderBy: { recordedAt: "desc" }, take: 1 }
+        }
+    });
+    if (!tenant) throw new AppError("Tenant not found", 404, "TENANT_NOT_FOUND");
+
+    let patientsCount = 0;
+    let encountersCount = 0;
+    let invoicesCount = 0;
+    let departmentsCount = 0;
+    let pharmacyItemsCount = 0;
+
+    if (tenant.hospitalId) {
+        const [pCnt, eCnt, iCnt, dCnt, phCnt] = await Promise.all([
+            prisma.patient.count({ where: { hospitalId: tenant.hospitalId } }),
+            prisma.patientEncounter.count({ where: { hospitalId: tenant.hospitalId } }),
+            prisma.patientBill.count({ where: { encounter: { hospitalId: tenant.hospitalId } } }),
+            prisma.hospitalDepartment.count({ where: { hospitalId: tenant.hospitalId } }),
+            prisma.pharmacyItem.count({ where: { hospitalId: tenant.hospitalId } })
+        ]);
+        patientsCount = pCnt;
+        encountersCount = eCnt;
+        invoicesCount = iCnt;
+        departmentsCount = dCnt;
+        pharmacyItemsCount = phCnt;
+    }
+
+    const totalOperationalRecords = patientsCount + encountersCount + invoicesCount + departmentsCount + pharmacyItemsCount;
+    const estimatedStorageKb = Math.max(4, Math.round(totalOperationalRecords * 2.4 + 16));
+    const lastPing = tenant.locationPings[0] || null;
+    const activeSub = tenant.subscriptions[0] || null;
+
+    return {
+        tenantId: tenant.tenantId,
+        tenantCode: tenant.tenantCode,
+        name: tenant.name,
+        status: tenant.status,
+        systemLocked: tenant.systemLocked,
+        hospitalLinked: Boolean(tenant.hospitalId),
+        usage: {
+            patientsCount,
+            encountersCount,
+            invoicesCount,
+            departmentsCount,
+            pharmacyItemsCount,
+            totalOperationalRecords,
+            estimatedStorageKb,
+            estimatedStorageMb: Number((estimatedStorageKb / 1024).toFixed(3))
+        },
+        healthStatus: tenant.systemLocked
+            ? "LOCKED"
+            : ["ACTIVE_TRIAL", "ACTIVE_PAID"].includes(tenant.status)
+                ? "HEALTHY"
+                : "ATTENTION_REQUIRED",
+        lastPingAt: lastPing ? lastPing.recordedAt : null,
+        countdown: calculateCountdown(activeSub, tenant.systemLocked),
+        measuredAt: new Date().toISOString()
+    };
+}
+
+/**
+ * Enterprise Tenant Analytics Center
+ * Live PostgreSQL aggregations: registrations, monthly trends, revenue by tenant & plan, growth, retention & churn
+ * Strictly under Developer Authority
+ */
+async function getTenantAnalyticsCenter() {
+    const [tenants, subscriptions] = await Promise.all([
+        prisma.tenant.findMany({
+            include: {
+                subscriptions: { orderBy: { createdAt: "desc" } }
+            },
+            orderBy: { createdAt: "asc" }
+        }),
+        prisma.tenantSubscription.findMany({
+            include: {
+                tenant: { select: { tenantId: true, name: true, status: true } }
+            }
+        })
+    ]);
+
+    const now = new Date();
+    const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfPrevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+    let activeTenants = 0;
+    let trialTenants = 0;
+    let paidTenants = 0;
+    let expiredTenants = 0;
+    let suspendedTenants = 0;
+    let cancelledTenants = 0;
+    let archivedTenants = 0;
+    let newTenantsThisMonth = 0;
+    let newTenantsPrevMonth = 0;
+
+    const monthlyMap = {};
+    for (let m = 5; m >= 0; m--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - m, 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        monthlyMap[key] = 0;
+    }
+
+    for (const t of tenants) {
+        if (["ACTIVE_TRIAL", "ACTIVE_PAID"].includes(t.status) && !t.systemLocked) activeTenants++;
+        if (t.status === "ACTIVE_TRIAL") trialTenants++;
+        if (t.status === "ACTIVE_PAID") paidTenants++;
+        if (t.status === "TRIAL_EXPIRED") expiredTenants++;
+        if (t.status === "SUSPENDED") suspendedTenants++;
+        if (t.status === "CANCELLED") cancelledTenants++;
+        if (t.status === "ARCHIVED") archivedTenants++;
+
+        const created = new Date(t.createdAt);
+        if (created >= startOfThisMonth) newTenantsThisMonth++;
+        else if (created >= startOfPrevMonth && created < startOfThisMonth) newTenantsPrevMonth++;
+
+        const ym = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, "0")}`;
+        if (Object.prototype.hasOwnProperty.call(monthlyMap, ym)) {
+            monthlyMap[ym] += 1;
+        }
+    }
+
+    const revenueByPlanMap = {};
+    const revenueByTenantMap = {};
+    let totalSubscriptionRevenue = 0;
+
+    for (const sub of subscriptions) {
+        const amount = Number(sub.price || 0);
+        totalSubscriptionRevenue += amount;
+
+        const planKey = sub.plan || "UNSPECIFIED";
+        if (!revenueByPlanMap[planKey]) {
+            revenueByPlanMap[planKey] = { plan: planKey, subscriptionsCount: 0, revenue: 0 };
+        }
+        revenueByPlanMap[planKey].subscriptionsCount += 1;
+        revenueByPlanMap[planKey].revenue = Number((revenueByPlanMap[planKey].revenue + amount).toFixed(2));
+
+        const tKey = sub.tenant?.tenantId || sub.tenantId;
+        if (!revenueByTenantMap[tKey]) {
+            revenueByTenantMap[tKey] = {
+                tenantId: tKey,
+                tenantName: sub.tenant?.name || tKey,
+                status: sub.tenant?.status || sub.status,
+                revenue: 0,
+                currency: sub.currency || "USD"
+            };
+        }
+        revenueByTenantMap[tKey].revenue = Number((revenueByTenantMap[tKey].revenue + amount).toFixed(2));
+    }
+
+    const totalTenants = tenants.length;
+    const churnedCount = cancelledTenants + archivedTenants + suspendedTenants;
+    const tenantChurnRatePct = totalTenants > 0 ? Number(((churnedCount / totalTenants) * 100).toFixed(1)) : 0;
+    const tenantRetentionRatePct = totalTenants > 0 ? Number((100 - tenantChurnRatePct).toFixed(1)) : 100;
+    const tenantGrowthRatePct =
+        newTenantsPrevMonth > 0
+            ? Number((((newTenantsThisMonth - newTenantsPrevMonth) / newTenantsPrevMonth) * 100).toFixed(1))
+            : newTenantsThisMonth > 0
+                ? 100
+                : 0;
+
+    return {
+        summary: {
+            totalTenants,
+            newTenantsThisMonth,
+            activeTenants,
+            trialTenants,
+            paidTenants,
+            expiredTenants,
+            suspendedTenants,
+            cancelledTenants,
+            archivedTenants,
+            totalSubscriptionRevenue: Number(totalSubscriptionRevenue.toFixed(2)),
+            tenantGrowthRatePct,
+            tenantRetentionRatePct,
+            tenantChurnRatePct
+        },
+        monthlyRegistrations: Object.entries(monthlyMap).map(([month, count]) => ({ month, count })),
+        revenueByPlan: Object.values(revenueByPlanMap),
+        revenueByTenant: Object.values(revenueByTenantMap).sort((a, b) => b.revenue - a.revenue),
+        generatedAt: now.toISOString()
+    };
+}
+
 module.exports = {
     registerTenant,
     approveAndProvisionTenant,
@@ -1050,5 +1457,10 @@ module.exports = {
     sendMessageToTenant,
     getTenantMessages,
     initiateVideoCall,
-    updateTenantLifecycleStatus
+    updateTenantLifecycleStatus,
+    verifyTenantContact,
+    resetTenantAdministrator,
+    resetTenantSubscription,
+    getTenantUsageAndStorage,
+    getTenantAnalyticsCenter
 };

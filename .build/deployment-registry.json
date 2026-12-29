@@ -2,7 +2,12 @@
   "policy": "PERMANENT_GBS_COMPANY_GITHUB_AND_RENDER_HOSTING_POLICY",
   "officialAccountEmail": "gabosei48@gmail.com",
   "approvedHostingProvider": "Render.com (RENDER ONLY)",
-  "disallowedProviders": ["Vercel", "Netlify", "Railway", "Firebase Hosting"],
+  "disallowedProviders": [
+    "Vercel",
+    "Netlify",
+    "Railway",
+    "Firebase Hosting"
+  ],
   "systems": [
     {
       "systemName": "GBS Hospital Management System",
@@ -17,8 +22,15 @@
       "databaseName": "gbs-hospital-db (PostgreSQL 16)",
       "hostingPlan": "Render Web Service (free / frankfurt) + Managed PostgreSQL 16",
       "healthCheckPath": "/api/v1/health",
-      "autoDeployEnabled": true
+      "autoDeployEnabled": true,
+      "ciVerifiedTests": {
+        "backendJestSuites": "52/52 PASSED (434/434 tests, 0 failures)",
+        "frontendAutomatedTests": "61/61 PASSED (28 smoke + 33 unit, 0 failures)",
+        "frontendViteModules": 1627,
+        "prismaModels": 133,
+        "activeApiEndpoints": 503
+      }
     }
   ],
-  "lastUpdated": "2026-11-28T11:04:00.000Z"
+  "lastUpdated": "2026-12-29T23:06:22.417Z"
 }

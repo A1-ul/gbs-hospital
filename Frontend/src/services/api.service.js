@@ -425,6 +425,14 @@ export const api = {
   // Users & Role Counts (DB-backed, compulsory Step 7)
   getCountsByRole: () => request('/users/counts-by-role'),
   getUserCountsByRole: () => request('/users/counts-by-role'),
+  getAdminEntriesLedger: (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') q.set(k, String(v));
+    });
+    const qs = q.toString();
+    return request(`/admin/entries-ledger${qs ? `?${qs}` : ''}`);
+  },
   getUsers: (role) => request(`/users${role ? `?role=${encodeURIComponent(role)}` : ''}`),
   approveUser: (id) => request(`/users/${encodeURIComponent(id)}/approve`, { method: 'PATCH' }),
   setUserStatus: (id, active) =>
@@ -476,6 +484,23 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ days, subscriptionPlan: plan, plan }),
     }),
+  verifyTenantContact: (id, payload = { emailVerified: true, phoneVerified: true }) =>
+    request(`/tenants/${encodeURIComponent(id)}/verify-contact`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  resetTenantAdmin: (id, payload = {}) =>
+    request(`/tenants/${encodeURIComponent(id)}/reset-admin`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  resetTenantSubscription: (id, payload = { plan: 'ENTERPRISE_TRIAL', days: 30 }) =>
+    request(`/tenants/${encodeURIComponent(id)}/reset-subscription`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getTenantUsage: (id) => request(`/tenants/${encodeURIComponent(id)}/usage`),
+  getTenantAnalytics: () => request('/tenants/analytics/summary'),
   getLiveTenantLocations: () => request('/tenants/tracking/live-locations'),
   recordTenantLocationPing: (id, payload) =>
     request(`/tenants/${encodeURIComponent(id)}/location-ping`, {
@@ -1611,6 +1636,85 @@ export const api = {
     if (params.screenSharing !== undefined) qs.set('screenSharing', String(Boolean(params.screenSharing)));
     return request(`/communications/rooms/${encodeURIComponent(roomCode)}/signals?${qs.toString()}`, { silentError: true });
   },
+
+  // Folder 3: Universal Geolocation-Restricted & Live Camera Clock-In/Out Attendance Security Engine
+  getMyAttendanceSecurityStatus: () =>
+    request('/attendance-security/my-status'),
+  authorizeAttendanceCapture: (payload) =>
+    request('/attendance-security/authorize-capture', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  submitVerifiedClockIn: (payload) =>
+    request('/attendance-security/clock-in', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  submitVerifiedClockOut: (payload) =>
+    request('/attendance-security/clock-out', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  submitAttendanceException: (payload) =>
+    request('/attendance-security/exceptions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMyAttendanceExceptions: (status = '') =>
+    request(`/attendance-security/exceptions/mine${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  getAttendanceSecuritySummary: () =>
+    request('/attendance-security/summary'),
+  getAttendanceLocations: () =>
+    request('/attendance-security/locations'),
+  createAttendanceLocation: (payload) =>
+    request('/attendance-security/locations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateAttendanceLocation: (id, payload) =>
+    request(`/attendance-security/locations/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  getAttendancePolicy: () =>
+    request('/attendance-security/policy'),
+  updateAttendancePolicy: (payload) =>
+    request('/attendance-security/policy', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  getAttendanceAssignments: () =>
+    request('/attendance-security/assignments'),
+  assignEmployeeAttendanceLocation: (payload) =>
+    request('/attendance-security/assignments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  removeAttendanceAssignment: (id) =>
+    request(`/attendance-security/assignments/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  getAttendanceSecurityEvents: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.severity) qs.set('severity', params.severity);
+    if (params.eventType) qs.set('eventType', params.eventType);
+    if (params.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/attendance-security/security-events${suffix}`);
+  },
+  getAttendanceVerifications: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/attendance-security/verifications${suffix}`);
+  },
+  getAttendanceExceptions: (status = '') =>
+    request(`/attendance-security/exceptions${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  reviewAttendanceException: (id, payload) =>
+    request(`/attendance-security/exceptions/${encodeURIComponent(id)}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 };
 
 

@@ -10,7 +10,8 @@
       "files": [
         "Backend/src/routes/index.js",
         "Backend/src/app.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-BP-002",
@@ -20,7 +21,8 @@
       "implementationStatus": "COMPLETE",
       "files": [
         "Backend/src/routes/health.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-BP-003",
@@ -32,7 +34,8 @@
         "Backend/src/modules/auth/routes/auth.routes.js",
         "Backend/src/modules/auth/controllers/auth.controller.js",
         "Backend/src/modules/auth/services/auth.service.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-SEC-001",
@@ -43,7 +46,8 @@
       "files": [
         "Backend/src/config/roles.js",
         "Backend/prisma/seed.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-SEC-002",
@@ -55,7 +59,8 @@
         "Backend/src/modules/auth/services/auth.service.js",
         "Backend/src/modules/auth/controllers/auth.controller.js",
         "Backend/src/modules/auth/routes/auth.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-SEC-003",
@@ -67,7 +72,8 @@
         "Backend/src/modules/users/services/user.service.js",
         "Backend/src/modules/users/controllers/user.controller.js",
         "Backend/src/modules/users/routes/users.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-TEN-001",
@@ -80,7 +86,8 @@
         "Backend/src/modules/tenant-management/tenant-management.service.js",
         "Backend/src/modules/tenant-management/tenant-management.controller.js",
         "Backend/src/modules/tenant-management/tenant-management.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-TEN-002",
@@ -91,7 +98,8 @@
       "files": [
         "Backend/src/modules/tenant-management/tenant-management.service.js",
         "Backend/src/modules/tenant-management/tenant-management.controller.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-TEN-003",
@@ -102,7 +110,8 @@
       "files": [
         "Backend/src/modules/tenant-management/helpers/countdown.engine.js",
         "Backend/src/modules/tenant-management/tenant-management.service.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-TEN-004",
@@ -114,7 +123,8 @@
         "Backend/src/modules/tenant-management/tenant-management.service.js",
         "Backend/src/modules/tenant-management/tenant-management.controller.js",
         "Backend/src/modules/tenant-management/tenant-management.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-TEN-005",
@@ -125,7 +135,8 @@
       "files": [
         "Backend/src/modules/tenant-management/tenant-management.service.js",
         "Backend/src/modules/tenant-management/tenant-management.controller.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-DEV-001",
@@ -136,7 +147,8 @@
       "files": [
         "Backend/src/modules/tenant-management/tenant-management.service.js",
         "Backend/src/modules/tenant-management/tenant-management.controller.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-DEV-002",
@@ -146,7 +158,8 @@
       "implementationStatus": "COMPLETE",
       "files": [
         "Backend/src/modules/tenant-management/tenant-access.middleware.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-PAT-001",
@@ -159,7 +172,8 @@
         "Backend/src/modules/patients/services/patient.service.js",
         "Backend/src/modules/patients/controllers/patient.controller.js",
         "Backend/src/modules/patients/routes/patients.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-PAT-002",
@@ -170,7 +184,8 @@
       "files": [
         "Backend/src/modules/patients/services/patient.service.js",
         "Backend/src/modules/patients/controllers/patient.controller.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-PAT-003",
@@ -181,7 +196,8 @@
       "files": [
         "Backend/src/modules/patients/services/patient.service.js",
         "Backend/src/modules/patients/controllers/patient.controller.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-ARCH-001",
@@ -193,7 +209,8 @@
         "Backend/src/modules/patients/helpers/patient-id.generator.js",
         "Backend/src/modules/patients/services/patient.service.js",
         "Backend/src/modules/medical-records/services/folder.service.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-ARCH-002",
@@ -205,7 +222,8 @@
         "Backend/src/modules/medical-records/services/folder.service.js",
         "Backend/src/modules/medical-records/controllers/folder.controller.js",
         "Backend/src/modules/medical-records/routes/medical-records.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-OPD-001",
@@ -218,7 +236,8 @@
         "Backend/src/modules/clinical/services/opd-triage.service.js",
         "Backend/src/modules/clinical/controllers/opd-triage.controller.js",
         "Backend/src/modules/clinical/routes/clinical.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-NURSE-001",
@@ -231,7 +250,8 @@
         "Backend/src/modules/clinical/services/opd-triage.service.js",
         "Backend/src/modules/clinical/controllers/opd-triage.controller.js",
         "Backend/src/modules/clinical/routes/clinical.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-CLIN-001",
@@ -243,7 +263,8 @@
         "Backend/src/modules/clinical/services/opd-triage.service.js",
         "Backend/src/modules/clinical/controllers/opd-triage.controller.js",
         "Backend/src/modules/clinical/routes/clinical.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-CLIN-002",
@@ -255,7 +276,8 @@
         "Backend/src/modules/clinical/services/opd-triage.service.js",
         "Backend/src/modules/clinical/controllers/opd-triage.controller.js",
         "Backend/src/modules/clinical/routes/clinical.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-DOC-001",
@@ -268,7 +290,8 @@
         "Backend/src/modules/clinical/services/consultation.service.js",
         "Backend/src/modules/clinical/controllers/consultation.controller.js",
         "Backend/src/modules/clinical/routes/clinical.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-DOC-002",
@@ -281,7 +304,8 @@
         "Backend/src/modules/clinical/services/consultation.service.js",
         "Backend/src/modules/clinical/controllers/consultation.controller.js",
         "Backend/src/modules/clinical/routes/clinical.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-DOC-003",
@@ -294,7 +318,8 @@
         "Backend/src/modules/clinical/services/consultation.service.js",
         "Backend/src/modules/clinical/controllers/consultation.controller.js",
         "Backend/src/modules/clinical/routes/clinical.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-DOC-004",
@@ -306,7 +331,8 @@
         "Backend/src/modules/clinical/services/consultation.service.js",
         "Backend/src/modules/clinical/controllers/consultation.controller.js",
         "Backend/src/modules/clinical/routes/clinical.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-DOC-005",
@@ -318,7 +344,8 @@
         "Backend/src/modules/clinical/services/consultation.service.js",
         "Backend/src/modules/clinical/controllers/consultation.controller.js",
         "Backend/src/modules/clinical/routes/clinical.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-IPD-001",
@@ -331,7 +358,8 @@
         "Backend/src/modules/admissions/services/inpatient.service.js",
         "Backend/src/modules/admissions/controllers/inpatient.controller.js",
         "Backend/src/modules/admissions/routes/admissions.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-IPD-002",
@@ -344,7 +372,8 @@
         "Backend/src/modules/admissions/services/inpatient.service.js",
         "Backend/src/modules/admissions/controllers/inpatient.controller.js",
         "Backend/src/modules/admissions/routes/admissions.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-IPD-003",
@@ -356,7 +385,8 @@
         "Backend/src/modules/admissions/services/inpatient.service.js",
         "Backend/src/modules/admissions/controllers/inpatient.controller.js",
         "Backend/src/modules/admissions/routes/admissions.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-IPD-004",
@@ -368,7 +398,8 @@
         "Backend/src/modules/admissions/services/inpatient.service.js",
         "Backend/src/modules/admissions/controllers/inpatient.controller.js",
         "Backend/src/modules/admissions/routes/admissions.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-PHARM-001",
@@ -381,7 +412,8 @@
         "Backend/src/modules/pharmacy/services/pharmacy.service.js",
         "Backend/src/modules/pharmacy/controllers/pharmacy.controller.js",
         "Backend/src/modules/pharmacy/routes/pharmacy.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-PHARM-002",
@@ -394,7 +426,8 @@
         "Backend/src/modules/pharmacy/services/pharmacy.service.js",
         "Backend/src/modules/pharmacy/controllers/pharmacy.controller.js",
         "Backend/src/modules/pharmacy/routes/pharmacy.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-PHARM-003",
@@ -407,7 +440,8 @@
         "Backend/src/modules/pharmacy/services/pharmacy.service.js",
         "Backend/src/modules/pharmacy/controllers/pharmacy.controller.js",
         "Backend/src/modules/pharmacy/routes/pharmacy.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-PHARM-004",
@@ -419,7 +453,8 @@
         "Backend/src/modules/pharmacy/services/pharmacy.service.js",
         "Backend/src/modules/pharmacy/controllers/pharmacy.controller.js",
         "Backend/src/modules/pharmacy/routes/pharmacy.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-LAB-001",
@@ -432,7 +467,8 @@
         "Backend/src/modules/laboratory/services/laboratory.service.js",
         "Backend/src/modules/laboratory/controllers/laboratory.controller.js",
         "Backend/src/modules/laboratory/routes/laboratory.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-LAB-002",
@@ -445,7 +481,8 @@
         "Backend/src/modules/laboratory/services/laboratory.service.js",
         "Backend/src/modules/laboratory/controllers/laboratory.controller.js",
         "Backend/src/modules/laboratory/routes/laboratory.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-LAB-003",
@@ -458,7 +495,8 @@
         "Backend/src/modules/laboratory/services/laboratory.service.js",
         "Backend/src/modules/laboratory/controllers/laboratory.controller.js",
         "Backend/src/modules/laboratory/routes/laboratory.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-LAB-004",
@@ -470,7 +508,8 @@
         "Backend/src/modules/laboratory/services/laboratory.service.js",
         "Backend/src/modules/laboratory/controllers/laboratory.controller.js",
         "Backend/src/modules/laboratory/routes/laboratory.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-RAD-001",
@@ -483,7 +522,8 @@
         "Backend/src/modules/radiology/services/radiology.service.js",
         "Backend/src/modules/radiology/controllers/radiology.controller.js",
         "Backend/src/modules/radiology/routes/radiology.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-RAD-002",
@@ -496,7 +536,8 @@
         "Backend/src/modules/radiology/services/radiology.service.js",
         "Backend/src/modules/radiology/controllers/radiology.controller.js",
         "Backend/src/modules/radiology/routes/radiology.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-RAD-003",
@@ -509,7 +550,8 @@
         "Backend/src/modules/radiology/services/radiology.service.js",
         "Backend/src/modules/radiology/controllers/radiology.controller.js",
         "Backend/src/modules/radiology/routes/radiology.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-RAD-004",
@@ -521,7 +563,8 @@
         "Backend/src/modules/radiology/services/radiology.service.js",
         "Backend/src/modules/radiology/controllers/radiology.controller.js",
         "Backend/src/modules/radiology/routes/radiology.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-BILL-001",
@@ -535,7 +578,8 @@
         "Backend/src/modules/billing/services/billing.service.js",
         "Backend/src/modules/billing/controllers/billing.controller.js",
         "Backend/src/modules/billing/routes/billing.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-BILL-002",
@@ -547,7 +591,8 @@
         "Backend/src/modules/billing/services/billing.service.js",
         "Backend/src/modules/billing/controllers/billing.controller.js",
         "Backend/src/modules/billing/routes/billing.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-BILL-003",
@@ -560,7 +605,8 @@
         "Backend/src/modules/billing/services/billing.service.js",
         "Backend/src/modules/billing/controllers/billing.controller.js",
         "Backend/src/modules/billing/routes/billing.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-BILL-004",
@@ -572,7 +618,8 @@
         "Backend/src/modules/billing/services/billing.service.js",
         "Backend/src/modules/billing/controllers/billing.controller.js",
         "Backend/src/modules/billing/routes/billing.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-SURG-001",
@@ -586,7 +633,8 @@
         "Backend/src/modules/surgery/services/surgery.service.js",
         "Backend/src/modules/surgery/controllers/surgery.controller.js",
         "Backend/src/modules/surgery/routes/surgery.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-SURG-002",
@@ -599,7 +647,8 @@
         "Backend/src/modules/surgery/services/surgery.service.js",
         "Backend/src/modules/surgery/controllers/surgery.controller.js",
         "Backend/src/modules/surgery/routes/surgery.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-NHIA-001",
@@ -613,7 +662,8 @@
         "Backend/src/modules/insurance-claims/services/insurance-claims.service.js",
         "Backend/src/modules/insurance-claims/controllers/insurance-claims.controller.js",
         "Backend/src/modules/insurance-claims/routes/insurance-claims.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-NHIA-002",
@@ -626,7 +676,8 @@
         "Backend/src/modules/insurance-claims/services/insurance-claims.service.js",
         "Backend/src/modules/insurance-claims/controllers/insurance-claims.controller.js",
         "Backend/src/modules/insurance-claims/routes/insurance-claims.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-NHIA-003",
@@ -639,7 +690,8 @@
         "Backend/src/modules/insurance-claims/controllers/insurance-claims.controller.js",
         "Backend/src/modules/insurance-claims/routes/insurance-claims.routes.js",
         "Frontend/src/modules/nhia-claims/NhiaClaimsView.jsx"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-MIG-001",
@@ -653,7 +705,8 @@
         "Backend/src/modules/migration/services/migration.service.js",
         "Backend/src/modules/migration/controllers/migration.controller.js",
         "Backend/src/modules/migration/routes/migration.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-MIG-002",
@@ -666,7 +719,8 @@
         "Backend/src/modules/migration/services/migration.service.js",
         "Backend/src/modules/migration/controllers/migration.controller.js",
         "Backend/src/modules/migration/routes/migration.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-MIG-003",
@@ -680,7 +734,8 @@
         "Backend/src/modules/migration/routes/migration.routes.js",
         "Frontend/src/modules/migration/MigrationView.jsx",
         "Frontend/src/services/api.service.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GIS-001",
@@ -694,7 +749,8 @@
         "Backend/src/modules/facility-maps/facility-maps.service.js",
         "Backend/src/modules/facility-maps/facility-maps.controller.js",
         "Backend/src/modules/facility-maps/facility-maps.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GIS-002",
@@ -706,7 +762,8 @@
         "Backend/src/modules/facility-maps/facility-maps.service.js",
         "Backend/src/modules/facility-maps/facility-maps.controller.js",
         "Backend/src/modules/facility-maps/facility-maps.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GIS-003",
@@ -721,7 +778,8 @@
         "Backend/src/modules/telemedicine/routes/telemedicine.routes.js",
         "Frontend/src/modules/telemedicine/TelemedicineGisView.jsx",
         "Frontend/src/services/api.service.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-VOX-001",
@@ -735,7 +793,8 @@
         "Backend/src/modules/biometrics/services/biometric-vault.service.js",
         "Backend/src/modules/biometrics/controllers/biometric-vault.controller.js",
         "Backend/src/modules/biometrics/routes/biometric-vault.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-VOX-002",
@@ -748,7 +807,8 @@
         "Backend/src/modules/biometrics/services/biometric-vault.service.js",
         "Backend/src/modules/biometrics/controllers/biometric-vault.controller.js",
         "Backend/src/modules/biometrics/routes/biometric-vault.routes.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-VOX-003",
@@ -762,7 +822,8 @@
         "Backend/src/modules/biometrics/routes/biometric-vault.routes.js",
         "Frontend/src/modules/biometrics/VoiceBiometricsView.jsx",
         "Frontend/src/services/api.service.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-SEC-P1-001",
@@ -791,7 +852,8 @@
         "Frontend/src/components/Header.jsx",
         "Frontend/src/App.jsx",
         "Frontend/src/components/ModuleViews.jsx"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-ARCH-P2-001",
@@ -816,7 +878,8 @@
         "Frontend/src/styles/theme.css",
         "database/ERD.md",
         "documentation/DISASTER_RECOVERY.md"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-CLIN-P3-001",
@@ -852,7 +915,8 @@
         "Frontend/src/modules/clinical-specialties/AiSafetyCenterView.jsx",
         "Frontend/src/services/api.service.js",
         "Frontend/src/App.jsx"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-MOD-P4-001",
@@ -883,7 +947,8 @@
         "Frontend/src/modules/operations/OperationsSuiteView.jsx",
         "Frontend/src/services/api.service.js",
         "Frontend/src/App.jsx"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-001",
@@ -898,7 +963,8 @@
         "enterprise-framework/gbs-rcce/audit.engine.js",
         "Backend/src/core/database/prisma.client.js",
         ".github/workflows/ci-render-deploy.yml"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-009",
@@ -914,7 +980,8 @@
         "Backend/src/modules/pharmacy/services/pharmacy.service.js",
         "Backend/tests/phase14.mortuary_cold_storage_deceased_release.test.js",
         "Backend/tests/phase19.nhia_claims_eclaims_adjudication.test.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-002",
@@ -927,7 +994,8 @@
         "Backend/src/modules/developer-control-center/rcce.routes.js",
         "Backend/tests/phase26.security_auth_tenant_guard.test.js",
         "Backend/tests/phase32.ci_pool_resilience_and_dev_isolation.test.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-003",
@@ -937,9 +1005,10 @@
       "implementationStatus": "COMPLETE",
       "files": [
         "Backend/src/core/audit/audit.service.js",
-        "Backend/src/core/utils/error.handler.js",
+        "Backend/src/core/middleware/error.middleware.js",
         "Backend/src/core/utils/response.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-004",
@@ -954,7 +1023,8 @@
         "Backend/backups/index.js (removed)",
         "Backend/prisma/backups (removed)",
         "Frontend/public/assets/images/{gbs-crest.jpg,hospital-logo.png} (removed)"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-005",
@@ -979,7 +1049,8 @@
         "Frontend/src/services/api.service.js",
         "Frontend/src/modules/developer/DeveloperAdvancedOpsPanel.jsx",
         "Backend/tests/phase32.ci_pool_resilience_and_dev_isolation.test.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-006",
@@ -994,7 +1065,8 @@
         "Backend/src/modules/migration/routes/migration.routes.js",
         "Frontend/src/services/api.service.js",
         "Backend/tests/phase33.migration_queue_and_external_adapters.test.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-007",
@@ -1009,7 +1081,8 @@
         "Backend/src/core/integration/index.js",
         "Backend/src/modules/developer-control-center/developer-ops.service.js",
         "Backend/tests/phase33.migration_queue_and_external_adapters.test.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-008",
@@ -1020,7 +1093,8 @@
       "files": [
         "Frontend/src/components/ModuleViews.jsx",
         "Frontend/src/App.jsx"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-010",
@@ -1037,7 +1111,8 @@
         ".build/validation-report.json",
         ".build/build-history.json",
         ".build/requirement-traceability.json"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-011",
@@ -1048,7 +1123,8 @@
       "files": [
         "database/schema_124_models_baseline.sql",
         "documentation/GBS_HOSPITAL_MASTER_BLUEPRINT_TRACEABILITY.md"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-012",
@@ -1059,7 +1135,8 @@
       "files": [
         "Frontend/tests/smoke.roles-and-dashboards.test.js",
         "Frontend/package.json"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-013",
@@ -1071,7 +1148,8 @@
         ".github/workflows/ci-render-deploy.yml",
         "render.yaml",
         "Backend/src/modules/auth/services/auth.service.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-GAP-014",
@@ -1092,7 +1170,8 @@
         "Backend/tests/phase34.demo_10_entry_quota_and_rcce.test.js",
         "enterprise-framework/gbs-rcce/response.catalogue.js",
         "render.yaml"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-MEM-001",
@@ -1105,7 +1184,8 @@
         ".build/upgrade-memory.json",
         ".build/architecture-report.json",
         ".build/build-state.json"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-INTL-001",
@@ -1121,7 +1201,8 @@
         "Frontend/src/components/RoleLoginModal.jsx",
         "Backend/src/modules/international/international.catalog.js",
         "Backend/tests/phase38.international_multilingual_engine.test.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-INTL-002",
@@ -1138,7 +1219,8 @@
         "Frontend/src/components/ModuleViews.jsx",
         "Frontend/src/modules/finance/BillingPaymentsView.jsx",
         "Backend/tests/phase38.international_multilingual_engine.test.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-UX-TABS-001",
@@ -1151,7 +1233,8 @@
         "Frontend/src/App.jsx",
         "Frontend/src/components/Header.jsx",
         "Frontend/tests/smoke.roles-and-dashboards.test.js"
-      ]
+      ],
+      "status": "Verified"
     },
     {
       "id": "REQ-FILE2-DEP-001",
@@ -1168,7 +1251,71 @@
         "Frontend/src/components/UniversalDetailPage.jsx",
         "documentation/DEPLOYMENT_REPORT.md",
         "Backend/tests/phase39.file2_deployment_registry_and_production_policy.test.js"
+      ],
+      "status": "Verified"
+    },
+    {
+      "id": "REQ-PH1-RBAC-001",
+      "blueprintSection": "Developer Ownership Rule & RBAC Defense-in-Depth",
+      "feature": "Strip TENANT_MANAGE from ADMINISTRATOR in ROLE_PERMISSIONS_MAP and live PostgreSQL RolePermission table; enforce DEVELOPER-only ownership",
+      "phase": "REMEDIATION_PHASE_1",
+      "implementationStatus": "COMPLETE",
+      "status": "Verified",
+      "files": [
+        "Backend/src/core/security/permissions.js",
+        "Backend/prisma/seed.js",
+        "Backend/prisma/bootstrap-production.js",
+        "Backend/tests/phase51.phase1_rbac_hygiene_and_duplicates.test.js"
+      ]
+    },
+    {
+      "id": "REQ-PH1-HYGIENE-001",
+      "blueprintSection": "Procedure 6 — Duplication Control & Layer 1 Permanent Rules",
+      "feature": "Remove 6 verified unreferenced duplicate/shim files, establish AI_ENGINEERING/GBS_PERMANENT_RULES.md, align dotenv/seed test credentials, and synchronize .build/ reports",
+      "phase": "REMEDIATION_PHASE_1",
+      "implementationStatus": "COMPLETE",
+      "status": "Verified",
+      "files": [
+        "AI_ENGINEERING/GBS_PERMANENT_RULES.md",
+        "Backend/tests/phase51.phase1_rbac_hygiene_and_duplicates.test.js",
+        ".build/architecture-report.json",
+        ".build/dependency-report.json",
+        ".build/requirement-traceability.json"
+      ]
+    },
+    {
+      "id": "REQ-PH2-I18N-FULL-001",
+      "blueprintSection": "Full-System Multi-Language Engine (Page 3 & Page 75)",
+      "feature": "Lossless whole-DOM 10-language clinical/UI translator (phraseCatalog.js + domTranslator.js) integrated into LocaleContext plus explicit useLocale() across 15/15 Frontend/src/modules/*.jsx dashboards",
+      "phase": "REMEDIATION_PHASE_2",
+      "implementationStatus": "COMPLETE",
+      "status": "Verified",
+      "files": [
+        "Frontend/src/i18n/phraseCatalog.js",
+        "Frontend/src/i18n/domTranslator.js",
+        "Frontend/src/context/LocaleContext.jsx",
+        "Frontend/tests/i18n.full-system.test.js",
+        "Frontend/tests/smoke.roles-and-dashboards.test.js"
+      ]
+    },
+    {
+      "id": "REQ-PH3-ADMIN-LEDGER-001",
+      "blueprintSection": "Admin Dashboard Complete Onboarding-to-Current-Date Entries Ledger (Page 72) & Step 7 Drop-List Role Counts",
+      "feature": "PostgreSQL-backed GET /api/v1/admin/entries-ledger (onboardingDate -> currentDate, pagination, search/module/date filtering, Developer entry shielding, CSV export) + Step 7 drop-list-only role counts in ExecutiveAdminBiView",
+      "phase": "REMEDIATION_PHASE_3",
+      "implementationStatus": "COMPLETE",
+      "status": "Verified",
+      "files": [
+        "Backend/src/modules/users/services/user.service.js",
+        "Backend/src/modules/users/controllers/user.controller.js",
+        "Backend/src/modules/users/routes/users.routes.js",
+        "Frontend/src/services/api.service.js",
+        "Frontend/src/modules/executive/ExecutiveAdminBiView.jsx",
+        "Backend/tests/phase52.phase3_admin_onboarding_entries_ledger.test.js",
+        "Frontend/tests/smoke.roles-and-dashboards.test.js"
       ]
     }
-  ]
+  ],
+  "lastUpdated": "2026-12-29T23:00:12.286Z",
+  "trackedEntriesCount": 88
 }

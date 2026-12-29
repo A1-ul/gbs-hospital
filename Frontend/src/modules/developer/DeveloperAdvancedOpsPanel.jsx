@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 import { connectionManager } from '../../services/connection.manager';
 import FacialRecognitionModal from '../../components/FacialRecognitionModal';
 import {
@@ -21,6 +22,7 @@ function formatUptimeReadable(seconds) {
 }
 
 export default function DeveloperAdvancedOpsPanel({ onStatusMsg }) {
+  const { t, activeLanguage } = useLocale();
   const [diagnostics, setDiagnostics] = useState(null);
   const [integrations, setIntegrations] = useState(null);
   const [analytics, setAnalytics] = useState(null);

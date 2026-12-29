@@ -86,7 +86,7 @@ async function approveUser(req, res, next) {
         const { id } = req.params;
         const adminUserId = req.user.id;
 
-        const result = await service.approveUser(id, adminUserId);
+        const result = await service.approveUser(id, adminUserId, req.user.role);
 
         try {
             await rcce.events.publish({
@@ -126,7 +126,7 @@ async function setUserStatus(req, res, next) {
         const { active } = req.body;
         const adminUserId = req.user.id;
 
-        const result = await service.setUserStatus(id, active, adminUserId);
+        const result = await service.setUserStatus(id, active, adminUserId, req.user.role);
 
         if (active === false) {
             rcce.events.publish({
@@ -179,10 +179,37 @@ async function getUserMembershipCard(req, res, next) {
     }
 }
 
+/**
+ * Complete Onboarding-to-Current-Date System Entries Audit Ledger for Admin Reference
+ * GET /api/v1/admin/entries-ledger (and /api/v1/users/entries-ledger)
+ */
+async function getOnboardingEntriesLedger(req, res, next) {
+    try {
+        const result = await service.getOnboardingEntriesLedger({
+            module: req.query.module,
+            action: req.query.action,
+            role: req.query.role,
+            search: req.query.search,
+            fromDate: req.query.fromDate,
+            toDate: req.query.toDate,
+            page: req.query.page,
+            limit: req.query.limit,
+            actorRole: req.user?.role
+        });
+
+        return res.rcceSuccess("SUCCESS", result, {
+            httpStatus: 200
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     getRoleUserCounts,
     getUsers,
     approveUser,
     setUserStatus,
-    getUserMembershipCard
+    getUserMembershipCard,
+    getOnboardingEntriesLedger
 };

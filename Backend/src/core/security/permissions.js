@@ -131,7 +131,7 @@ const ALL_PERMISSIONS = Object.freeze(Object.values(PERMISSIONS));
 const ROLE_PERMISSIONS_MAP = Object.freeze({
     DEVELOPER: ALL_PERMISSIONS,
     ADMINISTRATOR: Object.freeze(
-        ALL_PERMISSIONS.filter((p) => !["DEVELOPER_ACCESS", "REMOTE_CONTROL"].includes(p))
+        ALL_PERMISSIONS.filter((p) => !["DEVELOPER_ACCESS", "REMOTE_CONTROL", "TENANT_MANAGE"].includes(p))
     ),
     HOSPITAL_DIRECTOR: Object.freeze([
         "SYSTEM_SETTINGS", "SYSTEM_MONITOR", "DIAGNOSTICS_VIEW", "USER_READ", "HOSPITAL_READ",

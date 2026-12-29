@@ -49,7 +49,7 @@ describe("Phase 44: File 8 Phase 8.2 — All-Users Voice/Video Calling & Multi-C
             }),
             request(app).post("/api/v1/auth/login").send({
                 email: process.env.DEVELOPER_ROOT_EMAIL || "gabosei48@gmail.com",
-                password: process.env.DEVELOPER_ROOT_PASSWORD || "CiTestDevPassword2026!"
+                password: process.env.DEVELOPER_ROOT_PASSWORD || "DevBootstrap123!"
             })
         ]);
 

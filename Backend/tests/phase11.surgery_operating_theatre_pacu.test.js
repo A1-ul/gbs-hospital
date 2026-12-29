@@ -14,6 +14,7 @@ const prisma = require("../src/core/database/prisma.client");
 
 describe("Phase 11: Operating Theatre, Surgical Scheduling, Anesthesia & Perioperative Subsystem", () => {
     let devToken;
+    let adminToken;
     let surgeonToken;
     let surgeonUser;
     let nurseToken;
@@ -45,6 +46,16 @@ describe("Phase 11: Operating Theatre, Surgical Scheduling, Anesthesia & Periope
         expect(devLoginRes.status).toBe(200);
         devToken = devLoginRes.body.data.token;
         expect(devToken).toBeDefined();
+
+        const adminLoginRes = await request(app)
+            .post("/api/v1/auth/login")
+            .send({
+                email: "admin@gbs.com",
+                password: process.env.BOOTSTRAP_ADMIN_PASSWORD || "Admin123"
+            });
+        expect(adminLoginRes.status).toBe(200);
+        adminToken = adminLoginRes.body.data.token;
+        expect(adminToken).toBeDefined();
 
         // 2. Fetch or create test hospital
         testHospital = await prisma.hospital.findFirst({
@@ -81,7 +92,7 @@ describe("Phase 11: Operating Theatre, Surgical Scheduling, Anesthesia & Periope
 
         const approveSurgeon = await request(app)
             .patch(`/api/v1/users/${surgeonId}/approve`)
-            .set("Authorization", `Bearer ${devToken}`);
+            .set("Authorization", `Bearer ${adminToken}`);
         expect(approveSurgeon.status).toBe(200);
 
         const surgeonLogin = await request(app)
@@ -109,7 +120,7 @@ describe("Phase 11: Operating Theatre, Surgical Scheduling, Anesthesia & Periope
 
         const approveNurse = await request(app)
             .patch(`/api/v1/users/${nurseId}/approve`)
-            .set("Authorization", `Bearer ${devToken}`);
+            .set("Authorization", `Bearer ${adminToken}`);
         expect(approveNurse.status).toBe(200);
 
         const nurseLogin = await request(app)
@@ -136,7 +147,7 @@ describe("Phase 11: Operating Theatre, Surgical Scheduling, Anesthesia & Periope
 
         await request(app)
             .patch(`/api/v1/users/${recId}/approve`)
-            .set("Authorization", `Bearer ${devToken}`);
+            .set("Authorization", `Bearer ${adminToken}`);
 
         const recLogin = await request(app)
             .post("/api/v1/auth/login")

@@ -61,7 +61,8 @@ export default function Header({
   demoQuota = null,
   onOpenCallCenter,
   incomingCallsCount = 0,
-  onOpenMyIdCard
+  onOpenMyIdCard,
+  onOpenAttendanceSecurity
 }) {
   const [time, setTime] = useState(new Date().toLocaleTimeString());
   const [connState, setConnState] = useState(() => connectionManager.getState());
@@ -874,6 +875,17 @@ export default function Header({
                   <Shield size={14} /> Developer Dashboard
                 </button>
               )}
+              {typeof onOpenAttendanceSecurity === 'function' && currentUser.role !== 'PATIENT' && (
+                <button
+                  type="button"
+                  onClick={onOpenAttendanceSecurity}
+                  aria-label="Open Geolocation and Live Camera Staff Clock-In and Clock-Out"
+                  className="btn-gold"
+                  style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                >
+                  <Clock size={14} /> Clock In / Out
+                </button>
+              )}
               {typeof onOpenMyIdCard === 'function' && (
                 <button
                   type="button"
@@ -1179,14 +1191,22 @@ export default function Header({
                                             {u.active ? 'ACTIVE' : 'PENDING'}
                                           </span>
                                           {!u.active ? (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleRoleUserAction(u, 'APPROVE')}
-                                              className="btn-gold"
-                                              style={{ padding: '2px 7px', fontSize: '0.68rem' }}
-                                            >
-                                              Approve
-                                            </button>
+                                            u.role === 'DEVELOPER' ? (
+                                              <span style={{ fontSize: '0.66rem', color: 'var(--text-dim)' }}>Protected</span>
+                                            ) : u.role === 'ADMINISTRATOR' && !isDeveloperAuthenticated ? (
+                                              <span style={{ fontSize: '0.66rem', color: 'var(--gold-300)', fontWeight: 700 }}>Developer Approval Only</span>
+                                            ) : u.role !== 'ADMINISTRATOR' && isDeveloperAuthenticated ? (
+                                              <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>Hospital Admin Only</span>
+                                            ) : (
+                                              <button
+                                                type="button"
+                                                onClick={() => handleRoleUserAction(u, 'APPROVE')}
+                                                className="btn-gold"
+                                                style={{ padding: '2px 7px', fontSize: '0.68rem' }}
+                                              >
+                                                Approve
+                                              </button>
+                                            )
                                           ) : (
                                             <>
                                               <button

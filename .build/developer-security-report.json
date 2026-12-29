@@ -12,12 +12,13 @@
   "connectionDiagnosticsGuard": "GET /api/v1/health/connection-diagnostics protected by authMiddleware + developerSecurityGuard (401/403/200) with strict credential/URI sanitization",
   "tenantAccessGuardMounted": true,
   "patientSafetyEmergencyBypassAudited": true,
-  "verifiedAt": "2026-11-27T21:40:00.000Z",
+  "verifiedAt": "2026-12-29T22:40:51.813Z",
   "controlsVerified": [
     "Unlisted /developer-portal gate (DeveloperPortalGate.jsx) with 2-step credentials + 6-digit MFA + browser device fingerprint",
     "developerSecurityGuard strictly blocks ADMINISTRATOR, HOSPITAL_DIRECTOR, and all non-Developer roles (HTTP 403 + AuditLog) from all Developer-only endpoints including /health/connection-diagnostics, /payments/developer/*, /rcce/errors and /rcce/developer/*",
     "Hospital Administrators retain non-self-approving access-grant governance, hospital audit-log review, and GBS subscription submissions to designated destination 0554594193",
     "All Step 35 remote operations and payment reconciliation / subscription confirmation actions audited in PostgreSQL AuditLog",
     "Global tenantAccessGuard mounted on /api/v1 enforcing tenant locks/expiry (423/402) with audited Patient Safety Emergency Bypass"
-  ]
+  ],
+  "administratorTenantManageExcluded": true
 }

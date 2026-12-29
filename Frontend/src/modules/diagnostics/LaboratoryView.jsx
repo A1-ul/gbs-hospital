@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 import { FlaskConical, PlusCircle, RefreshCw, Search, CheckCircle, AlertTriangle, Eye } from 'lucide-react';
 
 export default function LaboratoryView({ onNavigateDetail }) {
+  const { t, activeLanguage } = useLocale();
   const [stats, setStats] = useState(null);
   const [requests, setRequests] = useState([]);
   const [patients, setPatients] = useState([]);

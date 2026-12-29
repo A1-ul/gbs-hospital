@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 import { Shield, Brain, AlertTriangle, CheckCircle, Search, RefreshCw, Lock, FileCheck, Eye } from 'lucide-react';
 
 const AI_ASSISTANTS = [
@@ -12,6 +13,7 @@ const AI_ASSISTANTS = [
 ];
 
 export default function AiSafetyCenterView({ onNavigateDetail }) {
+  const { t, activeLanguage } = useLocale();
   const openDetail = (payload) => {
     const fn = onNavigateDetail || (typeof window !== 'undefined' ? window.gbsNavigateDetail : null);
     if (typeof fn === 'function') fn(payload);

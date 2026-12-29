@@ -5,8 +5,10 @@ import {
   Layers, ShieldAlert, Cpu, Download, Sparkles, Filter, X, ChevronRight
 } from 'lucide-react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 
 export default function MigrationView({ onNavigateDetail }) {
+  const { t, activeLanguage } = useLocale();
   const openDetail = (payload) => {
     const fn = onNavigateDetail || (typeof window !== 'undefined' ? window.gbsNavigateDetail : null);
     if (typeof fn === 'function') fn(payload);
@@ -426,30 +428,46 @@ export default function MigrationView({ onNavigateDetail }) {
                     <UploadCloud className="w-5 h-5 text-amber-400" />
                     Step 1 &bull; Source Selection & Raw Ingestion
                   </h2>
-                  <p className="text-xs text-slate-400">Choose the destination database table and provide raw CSV or JSON data</p>
+                  <p className="text-xs text-slate-400">Choose the destination database table and upload Excel (.xlsx/.xls), SQL backup (.sql), CSV/TSV, or REST API JSON</p>
                 </div>
                 <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/20">
                   <UploadCloud className="w-4 h-4" />
-                  Select CSV / JSON File from Disk
+                  Select Excel / SQL / CSV / JSON File
                   <input
                     type="file"
-                    accept=".csv,.json,.txt"
+                    accept=".xlsx,.xls,.csv,.tsv,.json,.sql,.txt"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files && e.target.files[0];
                       if (!file) return;
+                      const lowerName = file.name.toLowerCase();
                       const reader = new FileReader();
-                      reader.onload = (ev) => {
-                        const content = String(ev.target?.result || '');
-                        const isJson = file.name.toLowerCase().endsWith('.json') || content.trim().startsWith('[') || content.trim().startsWith('{');
-                        setUploadForm((prev) => ({
-                          ...prev,
-                          sourceType: isJson ? 'JSON' : 'CSV',
-                          fileName: file.name,
-                          rawData: content
-                        }));
-                      };
-                      reader.readAsText(file);
+                      if (lowerName.endsWith('.xlsx')) {
+                        reader.onload = (ev) => {
+                          setUploadForm((prev) => ({
+                            ...prev,
+                            sourceType: 'EXCEL',
+                            fileName: file.name,
+                            rawData: String(ev.target?.result || '')
+                          }));
+                        };
+                        reader.readAsDataURL(file);
+                      } else {
+                        reader.onload = (ev) => {
+                          const content = String(ev.target?.result || '');
+                          let detectedSource = 'CSV';
+                          if (lowerName.endsWith('.xls')) detectedSource = 'EXCEL';
+                          else if (lowerName.endsWith('.sql') || /INSERT\s+INTO\s+/i.test(content)) detectedSource = 'POSTGRESQL';
+                          else if (lowerName.endsWith('.json') || content.trim().startsWith('[') || content.trim().startsWith('{')) detectedSource = 'JSON';
+                          setUploadForm((prev) => ({
+                            ...prev,
+                            sourceType: detectedSource,
+                            fileName: file.name,
+                            rawData: content
+                          }));
+                        };
+                        reader.readAsText(file);
+                      }
                     }}
                   />
                 </label>

@@ -554,6 +554,13 @@ registerRoute(
     "Direct Voice & Video Calling Alias"
 );
 
+// FOLDER 3: GBS Universal Geolocation & Camera Attendance Security Engine
+registerRoute(
+    "/attendance-security",
+    require("../modules/attendance-security/attendance-security.routes"),
+    "Geolocation-Restricted Live Camera Clock-In & Clock-Out Security Engine"
+);
+
 router.use("/rcce", require("../modules/developer-control-center/rcce.routes"));
 
 module.exports = router;

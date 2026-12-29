@@ -455,3 +455,186 @@ test('19. File 10 compliance: Official GBS Brand Colour Standardisation, Light/D
   const auditReportText = fs.readFileSync(auditReportPath, 'utf8');
   assert.ok(auditReportText.includes('WCAG 2.2 AA') && auditReportText.includes('#091830') && auditReportText.includes('42 / 42'), 'Accessibility Contrast Audit Report must contain verified WCAG 2.2 AA results');
 });
+
+test('20. File 1 Gap Fix (Phase 1): Dedicated Real-Life Main Login Page with Hidden Developer Entry & Strict Approval Separation', () => {
+  const mainLoginPath = path.join(SRC_DIR, 'components', 'MainLoginPage.jsx');
+  assert.ok(fs.existsSync(mainLoginPath), 'Frontend/src/components/MainLoginPage.jsx must exist');
+  const mainLoginSrc = fs.readFileSync(mainLoginPath, 'utf8');
+  const appSrc = fs.readFileSync(path.join(SRC_DIR, 'App.jsx'), 'utf8');
+  const headerSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'Header.jsx'), 'utf8');
+
+  // 1. MainLoginPage renders real-life imagery, official GBS logo, excludes DEVELOPER from visible roles, and has discreet hidden Developer trigger
+  assert.ok(mainLoginSrc.includes("r.id !== 'DEVELOPER'"), 'MainLoginPage must strictly exclude DEVELOPER from visible role selector');
+  assert.ok(mainLoginSrc.includes('/gbs-official-logo.png'), 'MainLoginPage must render the official lossless GBS logo');
+  assert.ok(mainLoginSrc.includes('handleCrestHiddenAccess') && mainLoginSrc.includes('onOpenDeveloperPortal'), 'MainLoginPage must wire discreet hidden Developer access trigger');
+  assert.ok(mainLoginSrc.includes('handleStartSupervisedDemo'), 'MainLoginPage must offer Supervised Demo Mode entry');
+  assert.ok(appSrc.includes('if (!currentUser)') && appSrc.includes('<MainLoginPage'), 'App.jsx must render MainLoginPage for unauthenticated sessions');
+
+  // 2. Header.jsx reflects strict Developer vs Hospital Admin approval separation
+  assert.ok(headerSrc.includes('Developer Approval Only') && headerSrc.includes('Hospital Admin Only'), 'Header.jsx must reflect strict Developer (Tenant Admins) vs Hospital Admin (Staff) approval separation');
+});
+
+test('21. File 1 Gap Fix (Phase 2): Complete Tenant Onboarding Form, Command Center & Tenant Analytics Center', () => {
+  const apiSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'api.service.js'), 'utf8');
+  const mvSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'ModuleViews.jsx'), 'utf8');
+
+  for (const method of ['verifyTenantContact', 'resetTenantAdmin', 'resetTenantSubscription', 'getTenantUsage', 'getTenantAnalytics']) {
+    assert.ok(apiSrc.includes(method), `api.service.js must wire ${method}`);
+  }
+  for (const field of ['Business License Number', 'Tax Identification Number (TIN)', 'Authorized Representative Information', 'Enterprise Tenant Analytics Center', 'Reset Admin', 'Reset Sub', 'Verify Contact']) {
+    assert.ok(mvSrc.includes(field), `ModuleViews.jsx must include "${field}"`);
+  }
+});
+
+test('22. File 1 Gap Fix (Phase 3): Real Migration Parsers for Excel (.xlsx/.xls), SQL Dumps & REST API Payloads', () => {
+  const migViewSrc = fs.readFileSync(path.join(SRC_DIR, 'modules', 'migration', 'MigrationView.jsx'), 'utf8');
+  const parserPath = path.resolve(SRC_DIR, '..', '..', 'Backend', 'src', 'modules', 'migration', 'helpers', 'migration-parsers.js');
+  const parserSrc = fs.readFileSync(parserPath, 'utf8');
+
+  assert.ok(migViewSrc.includes('.xlsx,.xls,.csv,.tsv,.json,.sql,.txt'), 'MigrationView must accept Excel, SQL, CSV, TSV, and JSON files');
+  assert.ok(migViewSrc.includes('readAsDataURL'), 'MigrationView must read binary .xlsx workbooks via readAsDataURL');
+  for (const fn of ['parseExcel', 'parseSqlDump', 'parseApiPayload', 'parseMigrationInput']) {
+    assert.ok(parserSrc.includes(`function ${fn}`), `Backend migration-parsers.js must implement real ${fn}()`);
+  }
+});
+
+test('23. File 1 Gap Fix (Phase 4): Interactive Role Presentational Walkthrough & AI Voice Assistant', () => {
+  const voiceCompPath = path.join(SRC_DIR, 'components', 'RolePresentationVoiceAssistant.jsx');
+  const dataPath = path.join(SRC_DIR, 'data', 'roleWalkthroughs.js');
+  assert.ok(fs.existsSync(voiceCompPath), 'RolePresentationVoiceAssistant.jsx must exist');
+  assert.ok(fs.existsSync(dataPath), 'roleWalkthroughs.js must exist');
+
+  const voiceSrc = fs.readFileSync(voiceCompPath, 'utf8');
+  const appSrc = fs.readFileSync(path.join(SRC_DIR, 'App.jsx'), 'utf8');
+  const mainLoginSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'MainLoginPage.jsx'), 'utf8');
+
+  assert.ok(voiceSrc.includes('speechSynthesis') && voiceSrc.includes('SpeechRecognition'), 'RolePresentationVoiceAssistant must wire Web Speech Synthesis and Voice Recognition');
+  assert.ok(voiceSrc.includes('getVisibleRoleWalkthroughs(isDeveloperAuthenticated)'), 'RolePresentationVoiceAssistant must enforce strict Developer isolation');
+  assert.ok(appSrc.includes('<RolePresentationVoiceAssistant') && appSrc.includes('Voice &amp; Video Guide'), 'App.jsx must mount RolePresentationVoiceAssistant & Voice & Video Guide launcher');
+  assert.ok(mainLoginSrc.includes('<RolePresentationVoiceAssistant'), 'MainLoginPage.jsx must expose Role Walkthrough & AI Voice Guide for learners');
+});
+
+test('24. File 1 Gap Fix (Phase 5): Organized Production Server Startup Log & Zero-Byte File Hygiene', () => {
+  const serverPath = path.resolve(SRC_DIR, '..', '..', 'Backend', 'src', 'server.js');
+  const serverSrc = fs.readFileSync(serverPath, 'utf8');
+  assert.ok(serverSrc.includes('function buildStartupBanner') && serverSrc.includes('getLanIpv4Addresses'), 'Backend server.js must render organized startup banner with LAN/Mobile URLs');
+  assert.ok(serverSrc.includes('dbConnected') && serverSrc.includes('dbLatencyMs'), 'Backend server.js startup banner must display live verified DB status and latency');
+
+  // Verify previously empty zero-byte env files are cleaned
+  const repoRoot = path.resolve(SRC_DIR, '..', '..');
+  for (const rel of ['Backend/.env.test', 'Frontend/.env', 'Frontend/.env.test']) {
+    const p = path.join(repoRoot, rel);
+    if (fs.existsSync(p)) {
+      assert.ok(fs.statSync(p).size > 0, `Zero-byte env file should not exist: ${rel}`);
+    }
+  }
+});
+
+test('25. Folder 2 Gap Fix (Phase 2.1): Zero Hardcoded Sample Actor Names or Non-Zero Empty Fallbacks', () => {
+  const mvSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'ModuleViews.jsx'), 'utf8');
+  const udpSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'UniversalDetailPage.jsx'), 'utf8');
+
+  assert.ok(mvSrc.includes('function getSignedInActorName'), 'ModuleViews.jsx must resolve actor identity from the signed-in session');
+  for (const forbiddenSample of [
+    'Storekeeper Boateng',
+    'QA Inspector E. Mensah',
+    'Prof. Kwame Asante',
+    'Dr. Yaw Addo',
+    'MRSA (Methicillin-Resistant Staphylococcus aureus)'
+  ]) {
+    assert.ok(!mvSrc.includes(forbiddenSample), `Hardcoded sample value still present in ModuleViews.jsx: ${forbiddenSample}`);
+  }
+  assert.ok(!udpSrc.includes('totalTenants ?? 1'), 'UniversalDetailPage.jsx must default empty totalTenants to 0, never 1');
+});
+
+test('26. Folder 3 (Phase 3.3): Geolocation-Restricted Live Camera Attendance Security UI, Zero Gallery Bypass & 18-Endpoint Parity', () => {
+  const apiSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'api.service.js'), 'utf8');
+  const panelPath = path.join(SRC_DIR, 'components', 'AttendanceSecurityPanel.jsx');
+  const helperPath = path.join(SRC_DIR, 'utils', 'attendanceSecurity.helpers.js');
+  const mvSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'ModuleViews.jsx'), 'utf8');
+  const headerSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'Header.jsx'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(SRC_DIR, 'App.jsx'), 'utf8');
+
+  assert.ok(fs.existsSync(panelPath), 'Frontend/src/components/AttendanceSecurityPanel.jsx must exist');
+  assert.ok(fs.existsSync(helperPath), 'Frontend/src/utils/attendanceSecurity.helpers.js must exist');
+
+  const panelSrc = fs.readFileSync(panelPath, 'utf8');
+
+  // 1. All 18 Attendance Security API methods wired
+  for (const method of [
+    'getMyAttendanceSecurityStatus',
+    'authorizeAttendanceCapture',
+    'submitVerifiedClockIn',
+    'submitVerifiedClockOut',
+    'submitAttendanceException',
+    'getMyAttendanceExceptions',
+    'getAttendanceSecuritySummary',
+    'getAttendanceLocations',
+    'createAttendanceLocation',
+    'updateAttendanceLocation',
+    'getAttendancePolicy',
+    'updateAttendancePolicy',
+    'getAttendanceAssignments',
+    'assignEmployeeAttendanceLocation',
+    'removeAttendanceAssignment',
+    'getAttendanceSecurityEvents',
+    'getAttendanceVerifications',
+    'getAttendanceExceptions',
+    'reviewAttendanceException'
+  ]) {
+    assert.ok(apiSrc.includes(method), `api.service.js must wire ${method}`);
+  }
+
+  // 2. Strict camera lock, live GPS & getUserMedia, Option B re-check, privacy disclosure, and ZERO gallery file upload
+  assert.ok(panelSrc.includes('isCameraCaptureUnlocked('), 'AttendanceSecurityPanel must enforce strict server captureToken lock');
+  assert.ok(panelSrc.includes('navigator.geolocation.getCurrentPosition'), 'AttendanceSecurityPanel must request fresh browser GPS coordinates');
+  assert.ok(panelSrc.includes('navigator.mediaDevices.getUserMedia'), 'AttendanceSecurityPanel must use live camera stream');
+  assert.ok(!/type\s*=\s*["']file["']/i.test(panelSrc), 'AttendanceSecurityPanel must NEVER allow gallery file uploads');
+  assert.ok(panelSrc.includes('Privacy &amp; Compliance Notice') || panelSrc.includes('Privacy & Compliance Notice'), 'AttendanceSecurityPanel must display clear privacy disclosure');
+  assert.ok(panelSrc.includes('LIVE_GEOFENCE_CAMERA') && panelSrc.includes('formatVerificationMethodLabel'), 'AttendanceSecurityPanel must clearly distinguish LIVE_GEOFENCE_CAMERA vs ADMIN_OVERRIDE_EXCEPTION');
+  assert.ok(panelSrc.includes('Capture My Current GPS Location'), 'Admin geofence manager must offer Capture My Current GPS Location');
+
+  // 3. Integrated into existing HRManagementView + global Header / App launcher
+  assert.ok(mvSrc.includes('<AttendanceSecurityPanel'), 'HRManagementView must embed AttendanceSecurityPanel');
+  assert.ok(headerSrc.includes('onOpenAttendanceSecurity') && headerSrc.includes('Clock In / Out'), 'Header must expose 1-click Clock In / Out launcher');
+  assert.ok(appSrc.includes('<AttendanceSecurityPanel') && appSrc.includes('showAttendanceModal'), 'App.jsx must mount AttendanceSecurityPanel modal');
+
+  // 4. Published Folder 3 documentation
+  const docPath = path.resolve(SRC_DIR, '..', '..', 'documentation', 'GBS_GEOLOCATION_CAMERA_ATTENDANCE_ENGINE.md');
+  assert.ok(fs.existsSync(docPath), 'documentation/GBS_GEOLOCATION_CAMERA_ATTENDANCE_ENGINE.md must exist');
+  const docText = fs.readFileSync(docPath, 'utf8');
+  assert.ok(docText.includes('LIVE_GEOFENCE_CAMERA') && docText.includes('ADMIN_OVERRIDE_EXCEPTION') && docText.includes('Act 843'), 'Attendance Security documentation must cover verification methods and Act 843 compliance');
+});
+
+test('27. Phase 2 Full-System 10-Language i18n: All 15 module views wired with useLocale + lossless whole-DOM translator', () => {
+  const catalogPath = path.join(SRC_DIR, 'i18n', 'phraseCatalog.js');
+  const domPath = path.join(SRC_DIR, 'i18n', 'domTranslator.js');
+  const localeCtx = fs.readFileSync(path.join(SRC_DIR, 'context', 'LocaleContext.jsx'), 'utf8');
+  assert.ok(fs.existsSync(catalogPath), 'Frontend/src/i18n/phraseCatalog.js must exist');
+  assert.ok(fs.existsSync(domPath), 'Frontend/src/i18n/domTranslator.js must exist');
+  assert.ok(localeCtx.includes('applyDomTranslation') && localeCtx.includes('startDomTranslationObserver'), 'LocaleContext must run lossless whole-DOM translation');
+
+  const modulesDir = path.join(SRC_DIR, 'modules');
+  const modFiles = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (e.name.endsWith('.jsx')) modFiles.push(full);
+    }
+  };
+  walk(modulesDir);
+  assert.equal(modFiles.length, 15, `Expected 15 module dashboards, found ${modFiles.length}`);
+  for (const mf of modFiles) {
+    assert.ok(fs.readFileSync(mf, 'utf8').includes('useLocale'), `Missing useLocale in ${path.relative(SRC_DIR, mf)}`);
+  }
+});
+
+test('28. Phase 3 Admin Onboarding-to-Current-Date Entries Ledger & Step 7 Drop-List-Only Role Counts', () => {
+  const execView = fs.readFileSync(path.join(SRC_DIR, 'modules', 'executive', 'ExecutiveAdminBiView.jsx'), 'utf8');
+  const apiSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'api.service.js'), 'utf8');
+  assert.ok(apiSrc.includes('getAdminEntriesLedger') && apiSrc.includes('/admin/entries-ledger'), 'api.service.js must expose getAdminEntriesLedger -> /admin/entries-ledger');
+  assert.ok(execView.includes('Complete System Entries Ledger (Day of Onboarding to Current Date)'), 'ExecutiveAdminBiView must render the onboarding-to-current-date entries ledger');
+  assert.ok(execView.includes('handleToggleRoleCountsList') && execView.includes('Check Registered Users by Role'), 'ExecutiveAdminBiView must keep per-role counts behind explicit Step 7 drop-list button click');
+  assert.ok(execView.includes('handleExportLedgerCsv'), 'ExecutiveAdminBiView must provide CSV export for Admin auditing');
+});

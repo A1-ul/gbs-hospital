@@ -35,7 +35,7 @@ describe("Phase 41: File 4 — Offline Diagnose Central Engine, CORS & Recovery 
             }),
             request(app).post("/api/v1/auth/login").send({
                 email: process.env.DEVELOPER_ROOT_EMAIL || "gabosei48@gmail.com",
-                password: process.env.DEVELOPER_ROOT_PASSWORD || "CiTestDevPassword2026!"
+                password: process.env.DEVELOPER_ROOT_PASSWORD || "DevBootstrap123!"
             })
         ]);
 

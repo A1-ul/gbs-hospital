@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 import { Radio, PlusCircle, RefreshCw, Search, CheckCircle, Eye, FileText } from 'lucide-react';
 
 export default function RadiologyPacsView({ onNavigateDetail }) {
+  const { t, activeLanguage } = useLocale();
   const [stats, setStats] = useState(null);
   const [orders, setOrders] = useState([]);
   const [patients, setPatients] = useState([]);

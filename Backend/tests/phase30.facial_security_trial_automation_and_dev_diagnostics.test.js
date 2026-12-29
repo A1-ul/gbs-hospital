@@ -249,7 +249,7 @@ describe("Phase 30: 4-Step Facial Security, Automated Trial Sweep & Developer Di
         expect(diagRes.statusCode).toBe(200);
         expect(diagRes.body.data.architectureHealthScore).toBeGreaterThanOrEqual(0);
         expect(diagRes.body.data.architectureHealthScore).toBeLessThanOrEqual(100);
-        expect(diagRes.body.data.systemSummary.totalPrismaModels).toBe(126);
+        expect(diagRes.body.data.systemSummary.totalPrismaModels).toBe(133);
         expect(Array.isArray(diagRes.body.data.findings)).toBe(true);
 
         expect(analRes.statusCode).toBe(200);

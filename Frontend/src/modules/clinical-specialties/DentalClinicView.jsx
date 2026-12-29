@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 import { Activity, PlusCircle, RefreshCw, Search, CheckCircle, AlertCircle, Eye } from 'lucide-react';
 
 const UPPER_TEETH = ['18', '17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27', '28'];
@@ -16,6 +17,7 @@ const TOOTH_CONDITIONS = [
 ];
 
 export default function DentalClinicView({ onNavigateDetail }) {
+  const { t, activeLanguage } = useLocale();
   const [telemetry, setTelemetry] = useState(null);
   const [records, setRecords] = useState([]);
   const [patients, setPatients] = useState([]);

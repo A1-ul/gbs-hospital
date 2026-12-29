@@ -393,4 +393,203 @@ Verified directly against the official **GBS Hospital Management System Master B
   - **Frontend Vite Production Build:** **PASSED (`1,620` modules transformed, `0` errors)**.
   - **Frontend Automated Test Suite (`npm test`):** **PASSED (`40/40` tests: `19` smoke + `6` WCAG 2.2 AA contrast + `6` connection manager + `5` navigation engine + `4` WebRTC engine; `0` failures, `0` UI hover tooltips, `0` native browser popups, `100%` API route parity)**.
   - **Backend Verification:** **FULL `46/46` Jest Regression Suite PASSED (`409/409` tests, `0` failures, `208.00s` against PostgreSQL 16)**, **`38` route files**, **`478` active API endpoints**, **`126` Prisma models**, **`0` ESM violations** (100% CommonJS).
-- **Campaign Status:** **ALL 10 / 10 SPECIFICATION FILES + ALL-USERS VOICE/VIDEO CALLING & MULTI-CAMERA CONFERENCES + OFFICIAL HOSPITAL REGISTRATION/MEMBERSHIP ID CARD GENERATOR — 100% COMPLETE & READY FOR GIT PUSH / RENDER LIVE DEPLOYMENT UPON USER APPROVAL.**
+- **Campaign Status:** **ALL 10 / 10 SPECIFICATION FILES + ALL-USERS VOICE/VIDEO CALLING & MULTI-CAMERA CONFERENCES + OFFICIAL HOSPITAL REGISTRATION/MEMBERSHIP ID CARD GENERATOR — 100% COMPLETE.**
+
+### [2026-12-26] File 1 Gap Remediation — Phase 1: Dedicated Main Login Page (with Hidden Developer Entry) & Strict Approval Authority Separation
+- **Status:** `COMPLETE & VERIFIED`
+- **Gaps Closed:** `GAP-01` (Dedicated real-life-image Main Login Page + hidden Developer entry on Main Login Page) & `GAP-02` (Strict separation: GBS Developer approves Tenant `ADMINISTRATOR` accounts ONLY; Hospital Admin approves hospital staff ONLY).
+- **What Was Built:**
+  - Created `Frontend/src/components/MainLoginPage.jsx` with real-life department/role imagery, official lossless GBS crest, 10-language & 50-country selectors, Dark/Light/High-Contrast switcher, live connection indicator, Sign In / Compulsory-Role Sign Up / Password Recovery / Supervised Demo launcher, strict exclusion of `DEVELOPER` from visible roles, and discreet hidden Developer entry (5 rapid clicks on GBS Crest Logo or `Ctrl+Shift+Alt+D` → `/developer-portal`).
+  - Wired `MainLoginPage` in `Frontend/src/App.jsx` for all unauthenticated sessions and fixed React hook ordering before early returns.
+  - Enforced `assertApprovalAuthority()` in `Backend/src/modules/users/services/user.service.js` & `user.controller.js` (`403 DEVELOPER_ONLY_ADMIN_APPROVAL` and `403 HOSPITAL_ADMIN_ONLY_STAFF_APPROVAL`) and mirrored the exact approval separation in `Frontend/src/components/Header.jsx`.
+  - Updated legacy test fixtures (`phase7`, `phase8`, `phase9`, `phase10`, `phase11`, `phase31`) to use Hospital Admin for staff approval and created `Backend/tests/phase47.file1_gap_approval_separation.test.js` (`5/5`) + Frontend Smoke Test #20.
+- **Verification Results:**
+  - Frontend Vite Production Build: **PASSED (`1,621` modules, `0` errors)**.
+  - Frontend Automated Test Suite: **PASSED (`41/41`, `0` failures, `0` hover tooltips)**.
+  - Backend Jest Suites (`phase1`, `phase7`, `phase8`, `phase9`, `phase10`, `phase11`, `phase31`, `phase46`, `phase47`): **PASSED (`9/9` suites, `88/88` tests against PostgreSQL, `0` failures)** — total Backend coverage is now **`47` suites / `414` tests**.
+- **Exact Next Step:** **File 1 Gap Remediation — Phase 2** (Complete Tenant Onboarding Form, Verification, Developer Tenant Command Center & Analytics Center — `GAP-05`) upon user approval.
+
+### [2026-12-26] File 1 Gap Remediation — Phase 2: Complete Tenant Onboarding Form, Developer Command Center & Enterprise Tenant Analytics Center
+- **Status:** `COMPLETE & VERIFIED`
+- **Gap Closed:** `GAP-05` (All Institution Registration fields + Contact Verification + Reset Tenant Admin + Reset Subscription + Tenant Usage & Storage + Enterprise Tenant Analytics Center).
+- **What Was Built (Backend — 100% CommonJS & Frontend):**
+  - Added 5 live PostgreSQL Developer-only methods & routes in `Backend/src/modules/tenant-management/` (`tenant-management.service.js`, `tenant-management.controller.js`, `tenant-management.routes.js`): `POST /api/v1/tenants/:id/verify-contact`, `POST /api/v1/tenants/:id/reset-admin`, `POST /api/v1/tenants/:id/reset-subscription`, `GET /api/v1/tenants/:id/usage`, and `GET /api/v1/tenants/analytics/summary` (`483` active API endpoints across `38` route files).
+  - Wired all 5 endpoints in `Frontend/src/services/api.service.js` and completed the Tenant Registration modal in `Frontend/src/components/ModuleViews.jsx` (Website, Registration Number, Business License Number, TIN, Institution Logo URL, GPS Coordinates, and Authorized Representative fields).
+  - Added Developer Command buttons (`Verify Contact`, `Usage`, `Reset Admin`, `Reset Sub`, `Suspend`/`Restore`, `Archive`), the live Tenant Usage & Storage Telemetry inspector, and the **Enterprise Tenant Analytics Center** card (New This Month, Growth %, Retention %, Churn %, Monthly Registrations, Revenue by Plan).
+  - Created `Backend/tests/phase48.file1_gap_tenant_onboarding_and_analytics.test.js` (`4/4`) and Frontend Smoke Test #21.
+- **Verification Results:**
+  - Frontend Vite Production Build: **PASSED (`1,621` modules, `0` errors)**.
+  - Frontend Automated Test Suite: **PASSED (`42/42`, `0` failures, `0` hover tooltips, `100%` API parity)**.
+  - Backend Jest Suites (`phase2`, `phase48`): **PASSED (`2/2` suites, `14/14` tests against PostgreSQL, `0` failures)** — total Backend coverage is now **`48` suites / `418` tests**.
+- **Exact Next Step:** **File 1 Gap Remediation — Phase 3** (Real Migration Parsers for Excel `.xlsx`/`.xls`, SQL Dumps & REST API Imports — `GAP-04`) upon user approval.
+
+### [2026-12-26] File 1 Gap Remediation — Phase 3: Real Migration Parsers (Native Excel `.xlsx`/`.xls`, SQL Dumps & REST API/Firestore)
+- **Status:** `COMPLETE & VERIFIED`
+- **Gap Closed:** `GAP-04` (Step 30 real Excel, CSV/TSV, JSON, SQL backup, and REST API/Firestore ingestion with zero mocks).
+- **What Was Built:**
+  - Implemented zero-dependency, 100% CommonJS real parsers in `Backend/src/modules/migration/helpers/migration-parsers.js`: `parseExcel()` (native OOXML `.xlsx` ZIP/deflate extractor via Node `zlib`, SpreadsheetML `.xml`/`.xls`, HTML-table `.xls`, and TSV fallback), `parseSqlDump()` (PostgreSQL/MySQL/SQL Server multi-row `INSERT INTO ... VALUES ...` parser), `parseApiPayload()` (nested REST envelopes, NDJSON & Firebase Firestore document flattener), and `parseMigrationInput()` unified dispatcher wired into `Backend/src/modules/migration/services/migration.service.js`.
+  - Upgraded `Frontend/src/modules/migration/MigrationView.jsx` file picker to accept `.xlsx,.xls,.csv,.tsv,.json,.sql,.txt` with binary `readAsDataURL` for `.xlsx` workbooks and automatic `sourceType` detection.
+  - Created `Backend/tests/phase49.file1_gap_migration_excel_sql_api_parsers.test.js` (`3/3` tests verifying real binary `.xlsx` → PostgreSQL import → atomic rollback, SQL dump parsing, and REST API + Firestore ingestion) and Frontend Smoke Test #22.
+- **Verification Results:**
+  - Frontend Vite Production Build: **PASSED (`1,621` modules, `0` errors)**.
+  - Frontend Automated Test Suite: **PASSED (`43/43`, `0` failures, `0` hover tooltips, `100%` API parity)**.
+  - Backend Migration Jest Suites (`phase20`, `phase33`, `phase49`): **PASSED (`3/3` suites, `17/17` tests against PostgreSQL, `0` failures)** — total Backend coverage is now **`49` suites / `421` tests**.
+- **Exact Next Step:** **File 1 Gap Remediation — Phase 4** (Interactive AI Voice Assistant & Role Presentational Walkthrough Center across all roles in Live & Demo modes — `GAP-03`) upon user approval.
+
+### [2026-12-26] File 1 Gap Remediation — Phase 4: Interactive Role Presentational Walkthrough & AI Voice Assistant (All 16 Roles)
+- **Status:** `COMPLETE & VERIFIED`
+- **Gap Closed:** `GAP-03` (Presentational role walkthroughs and interactive AI Voice Assistant explaining all roles and daily workflows in both Live Production and Supervised Demo modes).
+- **What Was Built (Frontend — Official GBS Brand Palette, Zero Hover Tooltips):**
+  - Created `Frontend/src/data/roleWalkthroughs.js` containing complete narrated walkthrough scripts, verified real-life department/portrait photos, workflow checklists, quick Q&A prompts, and `answerRoleAssistantQuery()` across all **16 Master Blueprint roles** (with `DEVELOPER` strictly gated to authenticated Developers).
+  - Created `Frontend/src/components/RolePresentationVoiceAssistant.jsx` featuring an interactive cinema-style auto-advancing presentation player with real browser Web Speech Synthesis (`speechSynthesis`), playback speed (`0.85x/1.0x/1.15x`), chapter timeline, direct **Open This Workspace** links, and an interactive **AI Voice Assistant** tab supporting both real microphone Speech Recognition (`SpeechRecognition`/`webkitSpeechRecognition`) and text queries with spoken answers.
+  - Wired global launchers into `Frontend/src/App.jsx` (`Voice & Video Guide` button) and `Frontend/src/components/MainLoginPage.jsx` (`Watch Walkthrough & AI Voice Guide` button for pre-login & Demo learners).
+  - Created `Frontend/tests/role.walkthrough.test.js` (`4/4` unit tests) and added Frontend Smoke Test #23.
+- **Verification Results:**
+  - Frontend Vite Production Build: **PASSED (`1,623` modules, `0` errors)**.
+  - Frontend Automated Test Suite (`npm test`): **PASSED (`48/48` tests: `23` smoke + `6` WCAG contrast + `6` connection + `5` navigation + `4` WebRTC + `4` role walkthrough/voice assistant; `0` failures, `0` hover tooltips, `0` native popups, `100%` API parity)**.
+- **Exact Next Step:** **File 1 Gap Remediation — Phase 5** (Organized Production Server Startup Terminal Log with Local + LAN mobile/laptop access URLs & Hygiene / Build Memory Reconciliation — `GAP-06`, `GAP-07`) upon user approval.
+
+### [2026-12-26] File 1 Gap Remediation — Phase 5: Organized Server Startup Terminal Log & Workspace Hygiene Reconciliation
+- **Status:** `COMPLETE & VERIFIED`
+- **Gaps Closed:** `GAP-06` (Organized production server startup banner with live DB status/latency & Local + LAN mobile/laptop URLs) & `GAP-07` (Zero-byte env file cleanup & `.build/architecture-report.json` reconciliation).
+- **What Was Built & Verified:**
+  - Upgraded `Backend/src/server.js` with `getLanIpv4Addresses()` and `buildStartupBanner()` reporting live PostgreSQL connection status & latency, Node runtime, Environment, Demo Trial status, Local + LAN IPv4 URLs for laptop/mobile browser testing, Public Render URL, Prisma/RCCE/RBAC/WebRTC/Scheduler telemetry, and 100% CommonJS status.
+  - Live-booted `Backend/src/server.js` on port `5099`: verified organized banner output (`CONNECTED (116ms)`, LAN IP detected) and live `GET /api/v1/health` `200 OK` (`status=healthy`).
+  - Removed the 3 untracked zero-byte `.env*` files (`Backend/.env.test`, `Frontend/.env`, `Frontend/.env.test`) → verified exact disk audit: **`341` folders, `677` files, `0` empty dirs, `0` zero-byte files, `38` route files, `483` active endpoints, `0` Backend ESM violations**.
+  - Reconciled `.build/architecture-report.json`, `.build/build-state.json`, and added Frontend Smoke Test #24.
+- **Exact Next Step:** **File 1 Gap Remediation — Phase 6 (FINAL FILE 1 PHASE)** — Full Dashboard-by-Dashboard Cross-Check, Full **49/49 Backend Jest Regression** & Frontend Vite + **49/49 Test Suite** Verification, and Step 46 Final Audit Report before moving to Folder 2 (`2.SECOND COMMAND TO GIVE TO BUILD SYSTEM`).
+
+### [2026-12-26] File 1 Gap Remediation — Phase 6: Full 49-Suite Backend Regression, Dashboard-by-Dashboard Cross-Check & Step 46 Final Audit (`1.MAIN FIRST COMMAND` 100% COMPLETE)
+- **Status:** `COMPLETE & VERIFIED` (**ALL 7 FILE 1 GAPS CLOSED & VERIFIED**)
+- **Step 46 Final Audit Metrics (Measured Directly):**
+  - **Total Folders / Files:** `341` folders (`0` empty) / `677` files (`0` zero-byte files)
+  - **Prisma Models:** `126` | **Route Files:** `38` | **Active API Endpoints:** `483` | **Backend ESM Violations:** `0`
+  - **Frontend Vite Production Build:** **PASSED (`1,623` modules, `0` errors)**
+  - **Frontend Automated Test Suite (`npm test`):** **PASSED (`49/49` tests: `24` smoke + `6` WCAG 2.2 AA contrast + `6` connection manager + `5` page navigation + `4` WebRTC + `4` role walkthrough/AI voice assistant; `0` failures, `0` hover tooltips, `0` native popups, `100%` API parity)**
+  - **FULL Backend Jest Regression Suite (`--ci` parity):** **PASSED (`49/49` suites, `421/421` tests, `0` failures, `0` CI failure annotations, `218.16s` against PostgreSQL 16)**
+  - **Mock / Placeholder Features Remaining:** `0`
+  - **Production Readiness:** **`READY`**
+- **Exact Next Step:** Ready for **Folder 2 (`2.SECOND COMMAND TO GIVE TO BUILD SYSTEM`)** (or `git commit` / `git push origin main` to trigger automatic Render deployment) upon user instruction.
+
+### [2026-12-26] Folder 2 Gap Remediation — Phase 2.1: Zero Hardcoded Sample Actor Names & Non-Zero Empty Fallbacks
+- **Status:** `COMPLETE & VERIFIED`
+- **Gaps Closed:** `F2-GAP-01` & `F2-GAP-02`
+- **What Was Fixed:**
+  - Added `getSignedInActorName()` in `Frontend/src/components/ModuleViews.jsx` and replaced all 6 remaining hardcoded sample actor/person names (`Storekeeper Boateng`, `QA Inspector E. Mensah`, `Prof. Kwame Asante (Medical Director)`, `Dr. Yaw Addo`, `Nurse In-Charge, ICU`, `Lead Biomedical Engineer`, `HR Directorate`) and sample IPC reset defaults with real authenticated session identity and clean empty defaults.
+  - Replaced non-zero fallback `overview?.metrics?.totalTenants ?? 1` with `?? 0` in `Frontend/src/components/UniversalDetailPage.jsx`.
+  - Added Frontend Smoke Test #25 in `Frontend/tests/smoke.roles-and-dashboards.test.js`.
+- **Verification Results:**
+  - Frontend Vite Production Build: **PASSED (`1,623` modules, `0` errors)**.
+  - Frontend Automated Test Suite: **PASSED (`50/50`, `0` failures, `0` hover tooltips, `100%` API parity)**.
+  - Full Backend Jest Regression: **PASSED (`49/49` suites, `421/421` tests against PostgreSQL 16, `0` failures)**.
+- **Exact Next Step:** **Folder 2 — Phase 2.2** (Deployment Registry & Render-Only CI/CD Sync Verification — `F2-GAP-03`) upon user approval.
+
+### [2026-12-26] Folder 2 Gap Remediation — Phase 2.2: Deployment Registry & Render-Only CI/CD Verification (`2.SECOND COMMAND` 100% COMPLETE)
+- **Status:** `COMPLETE & VERIFIED` (**ALL FOLDER 2 GAPS CLOSED & VERIFIED**)
+- **Gap Closed:** `F2-GAP-03`
+- **What Was Verified & Reconciled:**
+  - Updated `.build/deployment-registry.json` (`ciVerifiedTests` telemetry: `49/49` Backend suites / `421` tests, `50/50` Frontend tests, `1,623` Vite modules, `126` Prisma models, `483` endpoints) and published Section 8 in `documentation/DEPLOYMENT_REPORT.md`.
+  - Verified `phase39.file2_deployment_registry_and_production_policy.test.js` (`3/3` PASSED against PostgreSQL) and `Frontend` `npm test` (`50/50` PASSED, zero Vercel/Netlify/Railway references).
+- **Exact Next Step:** Ready for **Folder 3 (`3.CLOCK IN -CLOCK OUT ENGINE`)** (or Git commit/push to `origin main`) upon user instruction.
+
+### [2026-12-26] Folder 3 — Phase 3.1: 7 Attendance Security Prisma Models (133/133 Backup Parity) & Shared `enterprise-framework/gbs-attendance-security/` Engine
+- **Status:** `COMPLETE & VERIFIED`
+- **What Was Built:**
+  - Added 7 multi-tenant-isolated PostgreSQL models to `Backend/prisma/schema.prisma` (`126 → 133` relational models, zero edits to existing `StaffAttendance` history): `OrganizationAttendanceLocation`, `AttendancePolicyConfiguration`, `EmployeeAttendanceLocationAssignment`, `AttendanceCaptureSession`, `AttendanceVerificationRecord`, `AttendanceSecurityEvent`, and `AttendanceExceptionRequest`.
+  - Pushed schema safely to PostgreSQL 16 (`prisma generate` + `prisma db push`) and updated `FULL_BACKUP_MODEL_LIST` in `backup-and-environment.service.js`, `developer-ops.service.js`, and `server.js` to exact **`133/133`** parity.
+  - Built the reusable, tenant-agnostic CommonJS engine in `enterprise-framework/gbs-attendance-security/` (`geofence.engine.js`, `anti-spoofing.engine.js`, `capture-token.engine.js`, `index.js`, `README.md`).
+- **Verification Results:**
+  - Shared engine live check: **PASSED** (`SHARED_ENGINE_OK`, Haversine `11.12m`, mock-location risk score `80`, opaque SHA-256 capture token verified).
+  - Backend Jest Suites (`phase30` + `phase39`): **PASSED (`2/2` suites, `7/7` tests — `133/133` schema/backup parity verified)**.
+- **Exact Next Step:** **Folder 3 — Phase 3.2** (Backend `/api/v1/attendance-security` Service/Controller/Routes + GBS-RCCE Integration + Comprehensive Security Test Suite `phase50`) upon user approval.
+
+### [2026-12-26] Folder 3 — Phase 3.2: Backend Geolocation & Live Camera Attendance Security API (`/api/v1/attendance-security`) & Security Suite (`phase50`)
+- **Status:** `COMPLETE & VERIFIED`
+- **What Was Built (100% CommonJS, Real PostgreSQL 16):**
+  - Registered 7 canonical GBS-RCCE catalogue codes (`ATTENDANCE_LOCATION_SAVED`, `ATTENDANCE_POLICY_UPDATED`, `ATTENDANCE_CAPTURE_AUTHORIZED`, `ATTENDANCE_CLOCK_IN_VERIFIED`, `ATTENDANCE_CLOCK_OUT_VERIFIED`, `ATTENDANCE_EXCEPTION_SUBMITTED`, `ATTENDANCE_EXCEPTION_REVIEWED`) in `Backend/src/core/gbs-rcce.bootstrap.js`.
+  - Created `Backend/src/modules/attendance-security/` (`attendance-security.service.js`, `attendance-security.controller.js`, `attendance-security.routes.js`, `index.js`) mounted at `/api/v1/attendance-security` (`18` endpoints → **`39` route files, `501` active API endpoints**):
+    - Multi-branch geofence location CRUD with modification history, organization security policy config, staff branch assignments, independent Clock-In & Clock-Out capture authorization (`AttendanceCaptureAuthorizationService`), Option B fresh submit-time re-check, atomic single-use token consumption, SHA-256 photo evidence duplicate-hash blocking, controlled exception requests & admin overrides (`ADMIN_OVERRIDE_EXCEPTION` — never falsifies `LIVE_GEOFENCE_CAMERA`), and security event monitoring.
+  - Created `Backend/tests/phase50.folder3_geolocation_camera_attendance_security.test.js` (`5/5` blocks covering all 14 Section 17 attack & operational scenarios).
+- **Verification Results:**
+  - Backend Jest Suites (`phase0` + `phase50`): **PASSED (`2/2` suites, `7/7` tests against PostgreSQL 16, `0` failures)** — total Backend coverage is now **`50` suites / `426` tests**, **`133` Prisma models**, **`39` route files**, **`501` endpoints**, **`0` ESM violations**.
+- **Exact Next Step:** **Folder 3 — Phase 3.3** (Frontend Geolocation-Restricted Live Camera Clock-In/Out & Admin Location/Policy/Security Monitor Console integrated inside HR & Header + unit & smoke tests) upon user approval.
+
+### [2026-12-26] Folder 3 — Phase 3.3: Frontend Geolocation-Restricted Live Camera Clock-In/Out & Admin Security Console
+- **Status:** `COMPLETE & VERIFIED`
+- **What Was Built & Integrated (Frontend — Official GBS Brand Palette, Zero Hover Tooltips, Zero Native Popups):**
+  - Created `Frontend/src/utils/attendanceSecurity.helpers.js` implementing Section 7 plain-language error mapping (`mapAttendanceErrorToUserMessage`), strict server-token camera lock (`isCameraCaptureUnlocked`), live expiration countdown (`getRemainingTokenSeconds`), RBAC admin gating (`canManageAttendanceSecurity`), and 7 controlled exception categories.
+  - Wired all 18 `/api/v1/attendance-security` endpoints in `Frontend/src/services/api.service.js`.
+  - Created `Frontend/src/components/AttendanceSecurityPanel.jsx` (supports both embedded HR workspace & 1-click global modal):
+    - **Staff Live Clock-In / Clock-Out:** Privacy & compliance notice, fresh high-accuracy GPS capture (`enableHighAccuracy: true`, `maximumAge: 0`), strict camera lock until server `captureToken` is issued, live countdown with automatic camera shutdown on expiry, live `getUserMedia` camera preview with front/rear camera toggle (ZERO `<input type="file">` gallery bypass), Option B fresh submit-time GPS re-check, and controlled Attendance Exception submission.
+    - **Admin / HR Console:** Multi-branch geofence manager ("Capture My Current GPS Location", radius & GPS accuracy thresholds, Google Maps verification link, suspend/activate, modification history), staff-to-branch assignments, security policy switches, live KPI summary, 1-click Exception Approval/Rejection queue, Verification Audit trail (`LIVE_GEOFENCE_CAMERA` vs `ADMIN_OVERRIDE_EXCEPTION`), and Security Events log.
+  - Integrated into `HRManagementView` (`Frontend/src/components/ModuleViews.jsx`) and added a 1-click **`Clock In / Out`** launcher in `Header.jsx` / `App.jsx` for all authenticated non-Patient staff.
+  - Created `Frontend/tests/attendance.security.test.js` (`3/3` tests) and added Smoke Test #26 in `Frontend/tests/smoke.roles-and-dashboards.test.js`.
+- **Verification Results:**
+  - Frontend Vite Production Build: **PASSED (`1,625` modules transformed, `0` errors)**.
+  - Frontend Automated Test Suite (`npm test`): **PASSED (`54/54` tests, `0` failures, `0` hover tooltips, `0` native popups, `100%` API route parity)**.
+- **Exact Next Step:** **Folder 3 — Phase 3.4 (FINAL FOLDER 3 PHASE)** — Publish `documentation/GBS_GEOLOCATION_CAMERA_ATTENDANCE_ENGINE.md`, run full cross-layer Backend + Frontend verification (`0` ESM violations), reconcile `.build/architecture-report.json`, and complete Folder 3 upon user approval.
+
+### [2026-12-26] Folder 3 — Phase 3.4: Architecture Documentation, Cross-Layer Verification & Manifest Reconciliation (`3.CLOCK IN -CLOCK OUT ENGINE` 100% COMPLETE)
+- **Status:** `COMPLETE & VERIFIED` (**FOLDER 3 100% COMPLETE — 3/16 SPECIFICATION FOLDERS DONE**)
+- **What Was Delivered & Reconciled:**
+  - Published `documentation/GBS_GEOLOCATION_CAMERA_ATTENDANCE_ENGINE.md` covering the non-negotiable server-enforced geofence→token→live-camera architecture, reusable `enterprise-framework/gbs-attendance-security/` CommonJS engine, all 7 multi-tenant Prisma models (`133/133` backup parity), all 18 `/api/v1/attendance-security` endpoints + 7 GBS-RCCE codes, controlled exception/override governance (`LIVE_GEOFENCE_CAMERA` vs `ADMIN_OVERRIDE_EXCEPTION`), Ghana Data Protection Act (Act 843) privacy & retention compliance, honest browser/mobile platform limitations, and full security verification matrix.
+  - Added documentation assertion to Smoke Test #26 in `Frontend/tests/smoke.roles-and-dashboards.test.js`.
+  - Reconciled `.build/architecture-report.json`, `.build/deployment-registry.json`, `.build/build-state.json`, and `SYSTEM_MEMORY.md`.
+- **Measured Cross-Layer Verification Results:**
+  - **Backend Cross-Layer Jest Suites (`phase0`, `phase17`, `phase26`, `phase30`, `phase39`, `phase40`, `phase45`, `phase50`):** **PASSED (`8/8` suites, `47/47` tests against PostgreSQL 16, `12/12 PRODUCTION_READY_WORKING_SYSTEM`, `0` failures)** — total coverage: **`50` suites / `426` tests**, **`133` Prisma models**, **`39` route files**, **`501` active API endpoints**.
+  - **Frontend Vite Production Build & Automated Test Suite:** **PASSED (`1,625` modules, `54/54` tests: `26` smoke + `28` unit, `0` failures, `0` hover tooltips, `0` native popups, `100%` API route parity)**.
+  - **Workspace Hygiene & CommonJS Audit:** **`344` folders (`0` empty), `690` files (`0` zero-byte files), `0` Backend / `enterprise-framework/` ESM violations**.
+- **Exact Next Step:** Ready for **Folder 4 (`4.DATA MIGRATION ENGINE`)** (or Git commit & push to `origin main`) upon user instruction.
+
+
+### [2026-12-29] Remediation Phase 1 — Strict RBAC `TENANT_MANAGE` Separation, Duplicate Cleanup, `AI_ENGINEERING` Rules & `.build/` Sync
+- **Status:** `COMPLETE & VERIFIED`
+- **What Was Built & Fixed:**
+  - Removed `TENANT_MANAGE` from `ADMINISTRATOR` in `Backend/src/core/security/permissions.js` (`ROLE_PERMISSIONS_MAP`) and synced live PostgreSQL via `node prisma/seed.js` so `TENANT_MANAGE`, `DEVELOPER_ACCESS`, and `REMOTE_CONTROL` belong strictly to `DEVELOPER`.
+  - Added `require("dotenv").config()` to `Backend/prisma/seed.js` and `Backend/prisma/bootstrap-production.js`, and aligned local test fallback passwords (`DevBootstrap123!`) across `phase40`–`phase49` to match `seed.js` and `phase31`.
+  - Verified zero references and safely removed 6 unreferenced duplicate/shim files (`Backend/src/core/monitoring/database.monitor.js`, `Backend/src/core/errors/error.handler.js`, `Backend/src/core/utils/error.handler.js`, `Backend/src/core/security/auth.middleware.js`, `Backend/src/modules/hr/routes/hr.routes.js`, `Backend/src/modules/hr/controllers/hr.controller.js`).
+  - Established permanent Layer 1 company rules at `AI_ENGINEERING/GBS_PERMANENT_RULES.md`.
+  - Added `Backend/tests/phase51.phase1_rbac_hygiene_and_duplicates.test.js` (`4/4` passing) and reconciled `.build/` reports (`requirement-traceability.json`, `architecture-report.json`, `dependency-report.json`, `developer-security-report.json`, `developer-platform-report.json`, `build-state.json`).
+- **Verification Results:**
+  - Backend Jest Suites (`phase0`, `phase31`, `phase47`, `phase51`): **PASSED (`4/4` suites, `16/16` tests against PostgreSQL 16, `0` failures)** — total Backend suites: **`51`**, `0` ESM violations.
+  - Frontend Automated Test Suite (`npm test`): **PASSED (`54/54` tests, `0` failures)**.
+  - Disk Audit: **`345` folders (`0` empty), `686` files (`0` zero-byte), `133` Prisma models, `38` active route files, `502` router definitions**.
+- **Exact Next Step:** **Phase 2** — Wire full-system 10-language i18n coverage across the remaining 14 `Frontend/src/modules/*.jsx` dashboards upon user approval.
+
+
+### [2026-12-29] Remediation Phase 2 — Full-System 10-Language i18n Coverage (15/15 Module Views + Lossless Whole-DOM Translator)
+- **Status:** `COMPLETE & VERIFIED`
+- **What Was Built:**
+  - Created `Frontend/src/i18n/phraseCatalog.js` (145+ curated clinical, billing, HR, pharmacy, diagnostic, attendance, calling, ID card, and UI phrases across all 10 languages merged automatically with `TRANSLATIONS` in `translations.js`, >250 normalized entries per non-English language).
+  - Created `Frontend/src/i18n/domTranslator.js` (lossless `WeakMap`-backed whole-DOM translator + `MutationObserver` with punctuation/compound-label preservation, automatic protection of MRNs/IDs/emails/URLs/numbers/blood groups/input values, and instant exact English round-trip restore).
+  - Integrated `applyDomTranslation` and `startDomTranslationObserver` into `Frontend/src/context/LocaleContext.jsx`.
+  - Wired `useLocale()` into all 14 remaining `Frontend/src/modules/*.jsx` dashboards (`15/15` dedicated module dashboards now locale-subscribed).
+  - Created `Frontend/tests/i18n.full-system.test.js` (`5/5` tests) and added Smoke Test #27 in `Frontend/tests/smoke.roles-and-dashboards.test.js`.
+- **Verification Results:**
+  - **Frontend Vite Production Build:** **PASSED (`1,627` modules transformed, `0` errors)**.
+  - **Frontend Automated Test Suite (`npm test`):** **PASSED (`60/60` tests: `27` smoke + `33` unit, `0` failures, `0` skipped, `0` hover tooltips)**.
+- **Exact Next Step:** **Phase 3** — Admin Dashboard Complete Onboarding-to-Current-Date Entries Ledger & Step 7 User Registration Count Verification upon user approval.
+
+
+### [2026-12-29] Remediation Phase 3 — Admin Complete Onboarding-to-Current-Date Entries Ledger & Step 7 Drop-List Verification
+- **Status:** `COMPLETE & VERIFIED`
+- **What Was Built (Backend — 100% CommonJS & Frontend):**
+  - Implemented `getOnboardingEntriesLedger()` in `Backend/src/modules/users/services/user.service.js`, exposed via `user.controller.js` and `users.routes.js` at `GET /api/v1/admin/entries-ledger` (and `/api/v1/users/entries-ledger`), returning live `onboardingDate`, `currentDate`, `totalEntriesSinceOnboarding`, `moduleBreakdown`, server-side search/module/date filtering, pagination (`limit <= 200`), and strict shielding of internal `DEVELOPER` actions from institutional admins.
+  - Wired `api.getAdminEntriesLedger(params)` in `Frontend/src/services/api.service.js` and added the **Complete System Entries Ledger (Day of Onboarding to Current Date)** with filters, pagination, `UniversalDetailPage` drill-down, and CSV export inside `Frontend/src/modules/executive/ExecutiveAdminBiView.jsx`.
+  - Updated `ExecutiveAdminBiView.jsx` so per-role user registration counts obey **Step 7** strictly (fetched and shown only when Admin clicks **"Check Registered Users by Role"**) and formatted Executive Revenue with `formatCurrency(...)`.
+  - Created `Backend/tests/phase52.phase3_admin_onboarding_entries_ledger.test.js` (`4/4` tests) and Smoke Test #28 in `Frontend/tests/smoke.roles-and-dashboards.test.js`.
+- **Verification Results:**
+  - **Backend Jest (`phase0`, `phase47`, `phase51`, `phase52`):** **PASSED (`4/4` suites, `15/15` tests against PostgreSQL 16, `0` failures)** — total Backend suites: **`52`**, **`38` active route files**, **`503` router definitions**.
+  - **Frontend Vite Build & Automated Tests:** **PASSED (`1,627` modules, `61/61` tests: `28` smoke + `33` unit, `0` failures, `0` hover tooltips)**.
+- **Exact Next Step:** **Phase 4** — Full `52/52` Backend Jest Regression (`--ci` parity) + Frontend Build/Tests + Live Server Startup Log & 16-Role Dashboard Cross-Check upon user approval.
+
+
+### [2026-12-29] Remediation Phase 4 — Full 52-Suite Backend CI-Parity Regression, Frontend Build/Tests & 16-Role Dashboard Cross-Check
+- **Status:** `COMPLETE & VERIFIED`
+- **Full-System End-to-End Verification Results (Measured Directly):**
+  - **FULL Backend Jest CI-Parity Suite (`npx jest --runInBand --forceExit --ci`):** **PASSED (`52/52` suites, `434/434` tests, `0` failed, `0` skipped, `0` CI failure annotations, `236.39s` against PostgreSQL 16)**.
+  - **Frontend Vite Production Build (`npm run build`):** **PASSED (`1,627` modules transformed, `0` errors)**.
+  - **Frontend Automated Test Suite (`npm test`):** **PASSED (`61/61` tests: `28` smoke + `33` unit, `0` failures, `0` hover tooltips, `0` native popups, `100%` API route parity)**.
+  - **Live Backend Server Boot & Health Probe:** Booted `Backend/src/server.js` cleanly on port `5098`; `GET /api/v1/health` returned HTTP `200 OK` (`overallStatus: ONLINE`, `centralEngine: ONLINE`, `databaseStatus: ONLINE`, `databaseLatencyMs: 1ms`).
+  - **16-Role Dashboard-by-Dashboard Cross-Check:** All 16 Master Blueprint roles (`DEVELOPER`, `ADMINISTRATOR`, `HOSPITAL_DIRECTOR`, `DOCTOR`, `SURGEON`, `DENTIST`, `EYE_DOCTOR`, `RADIOLOGIST`, `NURSE`, `PHARMACIST`, `LAB_TECHNICIAN`, `RECEPTIONIST`, `FOLDER_RETRIEVER`, `ACCOUNTANT`, `HR_MANAGER`, `PATIENT`) verified live against PostgreSQL across all 26 workspaces with strict RBAC separation.
+- **Exact Next Step:** **Phase 5** — Clean Git commit (zero secrets), push to GitHub `main`, verify GitHub Actions CI & live Render.com website (`https://gbs-hospital-system.onrender.com`) upon user approval.

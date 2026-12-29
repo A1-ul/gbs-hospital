@@ -6,9 +6,11 @@ import {
   Search, Eye, FileText, Send, Sparkles, X, ChevronRight, Bed, Stethoscope, Heart
 } from 'lucide-react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 import { acquireLocalMedia } from '../../services/webrtc.service';
 
 export default function TelemedicineGisView({ onNavigateDetail, onOpenLiveMediaRoom }) {
+  const { t, activeLanguage } = useLocale();
   const openDetail = (payload) => {
     const fn = onNavigateDetail || (typeof window !== 'undefined' ? window.gbsNavigateDetail : null);
     if (typeof fn === 'function') fn(payload);

@@ -14,6 +14,9 @@ router.use(authorizeRoles(...ADMIN_ROLES));
 // On-demand database-backed count of users per role (for the dropdown click)
 router.get("/counts-by-role", controller.getRoleUserCounts);
 
+// Complete chronological onboarding-to-current-date system entries ledger for Admin auditing
+router.get("/entries-ledger", controller.getOnboardingEntriesLedger);
+
 // List and cross-check users
 router.get("/", controller.getUsers);
 

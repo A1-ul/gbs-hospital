@@ -5,8 +5,10 @@ import {
   Download, Eye, Lock, FileCheck, DollarSign, Award, X
 } from 'lucide-react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 
 export default function NhiaClaimsView() {
+  const { t, formatCurrency, activeLanguage } = useLocale();
   const [activeTab, setActiveTab] = useState('BATCHES'); // BATCHES, CLAIMS, ELIGIBILITY, VOUCHERS
   const [telemetry, setTelemetry] = useState(null);
   const [catalogs, setCatalogs] = useState({ gdrgTariffs: [], rejectionReasons: [], memberCategories: [] });

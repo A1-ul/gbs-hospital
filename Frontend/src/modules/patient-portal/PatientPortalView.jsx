@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 import {
   User, RefreshCw, Activity, Pill, CreditCard, Shield, FileText,
   Smartphone, Building2, Printer, ExternalLink, XCircle, CheckCircle
@@ -64,6 +65,7 @@ function PaymentStatePill({ status }) {
 }
 
 export default function PatientPortalView({ onNavigateDetail }) {
+  const { t, formatCurrency, activeLanguage, activeCountry } = useLocale();
   const [dossier, setDossier] = useState(null);
   const [providersData, setProvidersData] = useState(null);
   const [myTransactions, setMyTransactions] = useState([]);

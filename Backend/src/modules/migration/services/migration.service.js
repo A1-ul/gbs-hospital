@@ -17,8 +17,7 @@ const { generateJobCode, generateTemplateCode } = require("../helpers/migration-
 const {
     SUPPORTED_SOURCES,
     TARGET_ENTITIES,
-    parseCsv,
-    parseJson,
+    parseMigrationInput,
     validateEntityRecord
 } = require("../helpers/migration-parsers");
 const { generatePatientMRN } = require("../../patients/helpers/patient-id.generator");
@@ -65,16 +64,15 @@ async function initializeMigrationJob({
         throw new AppError("Data payload is required for import initialization", 400, "MISSING_RAW_DATA");
     }
 
-    // Parse data according to source format
-    let records = [];
-    if (sourceType === "CSV" || typeof rawData === "string" && rawData.includes(",") && rawData.includes("\n")) {
-        records = parseCsv(rawData);
-    } else {
-        records = parseJson(rawData);
-    }
+    // Parse data according to source format (Excel .xlsx/.xls, SQL Dump, REST API/JSON, CSV/TSV)
+    const { records, detectedFormat } = parseMigrationInput(sourceType, rawData, fileName);
 
     if (!records || records.length === 0) {
-        throw new AppError("Uploaded file contained zero parseable data records", 400, "NO_RECORDS_FOUND");
+        throw new AppError(
+            `Uploaded ${detectedFormat || sourceType} payload contained zero parseable data records`,
+            400,
+            "NO_RECORDS_FOUND"
+        );
     }
 
     const jobCode = await generateJobCode();

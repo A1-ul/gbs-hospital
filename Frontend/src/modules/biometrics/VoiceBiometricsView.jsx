@@ -6,8 +6,10 @@ import {
   Eye, Zap, Database, Terminal, ChevronRight, Play, Square
 } from 'lucide-react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 
 export default function VoiceBiometricsView() {
+  const { t, activeLanguage } = useLocale();
   const [activeTab, setActiveTab] = useState('ENROLLMENT'); // ENROLLMENT, VERIFICATION, CREDENTIALS, POLICY_LOGS
   const [telemetry, setTelemetry] = useState(null);
   const [policy, setPolicy] = useState(null);

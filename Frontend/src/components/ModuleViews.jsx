@@ -11,7 +11,24 @@ import MigrationViewComponent from '../modules/migration/MigrationView';
 import TelemedicineGisViewComponent from '../modules/telemedicine/TelemedicineGisView';
 import RcceDeveloperConsole from './RcceDeveloperConsole';
 import DeveloperAdvancedOpsPanel from '../modules/developer/DeveloperAdvancedOpsPanel';
+import AttendanceSecurityPanel from './AttendanceSecurityPanel';
 import { INTERNATIONAL_COUNTRIES, GLOBAL_REGIONS } from '../i18n/countries';
+
+function getSignedInActorName(fallbackRoleLabel = 'Authorized Hospital Staff') {
+  try {
+    if (typeof window === 'undefined') return fallbackRoleLabel;
+    const raw = localStorage.getItem('gbs_user');
+    if (!raw) return fallbackRoleLabel;
+    const u = JSON.parse(raw);
+    const fullName = `${u?.firstName || ''} ${u?.lastName || ''}`.trim();
+    if (fullName) {
+      return u?.role ? `${fullName} (${u.role.replace(/_/g, ' ')})` : fullName;
+    }
+    return u?.email || fallbackRoleLabel;
+  } catch (_e) {
+    return fallbackRoleLabel;
+  }
+}
 
 // ==========================================
 // 1. PATIENT MANAGEMENT & MPI
@@ -2068,6 +2085,8 @@ export function ClinicalCareView() {
           const [showRegisterTenantModal, setShowRegisterTenantModal] = useState(false);
           const [tenantSearchQuery, setTenantSearchQuery] = useState('');
           const [liveLocations, setLiveLocations] = useState([]);
+          const [tenantAnalytics, setTenantAnalytics] = useState(null);
+          const [tenantUsagePreview, setTenantUsagePreview] = useState(null);
           const [tenantForm, setTenantForm] = useState({
             institutionName: '',
           institutionType: 'PRIVATE_HOSPITAL',
@@ -2076,8 +2095,19 @@ export function ClinicalCareView() {
           region: 'Greater Accra',
           city: 'Accra',
           address: '',
+          latitude: '',
+          longitude: '',
           officialEmail: '',
           officialPhone: '',
+          website: '',
+          registrationNumber: '',
+          licenseNumber: '',
+          taxId: '',
+          logoUrl: '',
+          representativeName: '',
+          representativePosition: 'Hospital Administrator',
+          representativeEmail: '',
+          representativePhone: '',
           administratorFullName: '',
           administratorEmail: '',
           administratorPhone: '',
@@ -2104,11 +2134,13 @@ export function ClinicalCareView() {
               api.getTenants().catch(() => ({ tenants: [] })),
               api.getUsers().catch(() => ({ users: [] })),
               api.getUserCountsByRole().catch(() => ({ counts: [] })),
-              api.getLiveTenantLocations().catch(() => [])
-            ]).then(([s, c, env, bList, tList, uList, rCounts, locList]) => {
+              api.getLiveTenantLocations().catch(() => []),
+              api.getTenantAnalytics().catch(() => null)
+            ]).then(([s, c, env, bList, tList, uList, rCounts, locList, analyticsRes]) => {
               setSummary(s);
               setCountdown(c);
               setEnvStatus(env);
+              setTenantAnalytics(analyticsRes || null);
               const bArr = Array.isArray(bList) ? bList : (bList?.backups || env?.backups || []);
               setBackups(bArr);
               const tArr = tList?.tenants || (Array.isArray(tList) ? tList : c?.countdowns || []);
@@ -2235,6 +2267,12 @@ export function ClinicalCareView() {
             ...tenantForm,
             name: tenantForm.institutionName,
           type: tenantForm.institutionType,
+          latitude: tenantForm.latitude !== '' ? Number(tenantForm.latitude) : undefined,
+          longitude: tenantForm.longitude !== '' ? Number(tenantForm.longitude) : undefined,
+          representativeName: tenantForm.representativeName || tenantForm.administratorFullName,
+          representativePosition: tenantForm.representativePosition || 'Hospital Administrator',
+          representativeEmail: tenantForm.representativeEmail || tenantForm.administratorEmail,
+          representativePhone: tenantForm.representativePhone || tenantForm.administratorPhone,
           adminName: tenantForm.administratorFullName,
           adminEmail: tenantForm.administratorEmail,
           adminPhone: tenantForm.administratorPhone,
@@ -2252,8 +2290,19 @@ export function ClinicalCareView() {
           region: 'Greater Accra',
           city: 'Accra',
           address: '',
+          latitude: '',
+          longitude: '',
           officialEmail: '',
           officialPhone: '',
+          website: '',
+          registrationNumber: '',
+          licenseNumber: '',
+          taxId: '',
+          logoUrl: '',
+          representativeName: '',
+          representativePosition: 'Hospital Administrator',
+          representativeEmail: '',
+          representativePhone: '',
           administratorFullName: '',
           administratorEmail: '',
           administratorPhone: '',
@@ -2285,6 +2334,49 @@ export function ClinicalCareView() {
             await api.extendSubscription(tenantId, days, plan);
           setActionMsg({type: 'success', msg: `Subscription extended by +${days} days (${plan}). Countdown recalculated.` });
           loadData();
+    } catch (err) {
+            setActionMsg({ type: 'error', msg: err.message });
+    }
+  };
+
+  const handleVerifyTenantContact = async (tenantId, tenantName) => {
+    try {
+            const res = await api.verifyTenantContact(tenantId, { emailVerified: true, phoneVerified: true });
+          setActionMsg({type: 'success', msg: res?.message || `Email & phone verified for ${tenantName || tenantId}.` });
+          loadData();
+    } catch (err) {
+            setActionMsg({ type: 'error', msg: err.message });
+    }
+  };
+
+  const handleResetTenantAdmin = async (tenantId, tenantName) => {
+    try {
+            const res = await api.resetTenantAdmin(tenantId, {});
+          setActionMsg({
+            type: 'success',
+          msg: `Admin credentials reset for ${tenantName || tenantId} (${res?.adminEmail || 'Administrator'}). Active sessions revoked.${res?.temporaryPassword ? ` Temp password: ${res.temporaryPassword}` : ''}`
+      });
+          loadData();
+    } catch (err) {
+            setActionMsg({ type: 'error', msg: err.message });
+    }
+  };
+
+  const handleResetTenantSubscription = async (tenantId, tenantName) => {
+    try {
+            const res = await api.resetTenantSubscription(tenantId, { plan: 'ENTERPRISE_TRIAL', days: 30 });
+          setActionMsg({type: 'success', msg: res?.message || `Subscription reset to fresh 30-day cycle for ${tenantName || tenantId}.` });
+          loadData();
+    } catch (err) {
+            setActionMsg({ type: 'error', msg: err.message });
+    }
+  };
+
+  const handleViewTenantUsage = async (tenantId) => {
+    try {
+            const res = await api.getTenantUsage(tenantId);
+          setTenantUsagePreview(res);
+          setActionMsg({type: 'info', msg: `Loaded live usage & storage telemetry for ${res?.name || tenantId} (${res?.usage?.totalOperationalRecords ?? 0} operational records, ${res?.usage?.estimatedStorageKb ?? 0} KB).` });
     } catch (err) {
             setActionMsg({ type: 'error', msg: err.message });
     }
@@ -2888,6 +2980,26 @@ export function ClinicalCareView() {
                                     <button onClick={() => handleExtendSubscription(tid, 36500, 'LIFETIME')} className="btn-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
                                       Lifetime
                                     </button>
+                                    <button onClick={() => handleVerifyTenantContact(tid, t.institutionName || t.name)} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                      Verify Contact
+                                    </button>
+                                    <button onClick={() => handleViewTenantUsage(tid)} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                      Usage
+                                    </button>
+                                    <button onClick={() => handleResetTenantAdmin(tid, t.institutionName || t.name)} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                      Reset Admin
+                                    </button>
+                                    <button onClick={() => handleResetTenantSubscription(tid, t.institutionName || t.name)} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                      Reset Sub
+                                    </button>
+                                    <button onClick={() => handleTenantLifecycle(tid, t.status === 'SUSPENDED' || t.status === 'ARCHIVED' ? 'RESTORE' : 'SUSPEND')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                      {t.status === 'SUSPENDED' || t.status === 'ARCHIVED' ? 'Restore' : 'Suspend'}
+                                    </button>
+                                    {t.status !== 'ARCHIVED' && (
+                                      <button onClick={() => handleTenantLifecycle(tid, 'ARCHIVE')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                        Archive
+                                      </button>
+                                    )}
                                     {(t.systemLocked ?? t.isLocked) ? (
                                       <button onClick={() => handleUnlock(tid)} className="btn-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
                                         Unlock
@@ -2909,6 +3021,88 @@ export function ClinicalCareView() {
                       No records available. Click "Register Hospital Facility" to onboard a hospital tenant.
                     </div>
                   )}
+
+                  {tenantUsagePreview && (
+                    <div style={{ marginTop: '14px', padding: '14px', borderRadius: '8px', background: 'rgba(6, 12, 24, 0.85)', border: '1px solid var(--border-gold)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <strong style={{ color: 'var(--gold-300)', fontSize: '0.88rem' }}>
+                          Tenant Usage &amp; Storage Telemetry — {tenantUsagePreview.name} ({tenantUsagePreview.tenantCode})
+                        </strong>
+                        <button type="button" onClick={() => setTenantUsagePreview(null)} className="btn-outline-gold" style={{ padding: '2px 8px', fontSize: '0.7rem' }}>
+                          Close
+                        </button>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px', fontSize: '0.76rem' }}>
+                        <div style={{ padding: '8px', background: 'rgba(0,0,0,0.4)', borderRadius: '6px' }}><div style={{ color: 'var(--text-muted)' }}>Patients</div><strong style={{ color: '#fff' }}>{tenantUsagePreview.usage?.patientsCount ?? 0}</strong></div>
+                        <div style={{ padding: '8px', background: 'rgba(0,0,0,0.4)', borderRadius: '6px' }}><div style={{ color: 'var(--text-muted)' }}>Encounters</div><strong style={{ color: '#fff' }}>{tenantUsagePreview.usage?.encountersCount ?? 0}</strong></div>
+                        <div style={{ padding: '8px', background: 'rgba(0,0,0,0.4)', borderRadius: '6px' }}><div style={{ color: 'var(--text-muted)' }}>Invoices</div><strong style={{ color: '#fff' }}>{tenantUsagePreview.usage?.invoicesCount ?? 0}</strong></div>
+                        <div style={{ padding: '8px', background: 'rgba(0,0,0,0.4)', borderRadius: '6px' }}><div style={{ color: 'var(--text-muted)' }}>Departments</div><strong style={{ color: '#fff' }}>{tenantUsagePreview.usage?.departmentsCount ?? 0}</strong></div>
+                        <div style={{ padding: '8px', background: 'rgba(0,0,0,0.4)', borderRadius: '6px' }}><div style={{ color: 'var(--text-muted)' }}>Est. Storage</div><strong style={{ color: 'var(--gold-300)' }}>{tenantUsagePreview.usage?.estimatedStorageKb ?? 0} KB</strong></div>
+                        <div style={{ padding: '8px', background: 'rgba(0,0,0,0.4)', borderRadius: '6px' }}><div style={{ color: 'var(--text-muted)' }}>Health</div><strong style={{ color: tenantUsagePreview.healthStatus === 'HEALTHY' ? 'var(--status-online)' : 'var(--status-warning)' }}>{tenantUsagePreview.healthStatus}</strong></div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Enterprise Tenant Analytics Center (Live PostgreSQL Aggregations) */}
+                <div className="glass-panel" style={{ padding: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                    <div>
+                      <h3 style={{ fontSize: '1rem', color: 'var(--gold-400)', margin: 0 }}>
+                        Enterprise Tenant Analytics Center (Growth, Retention, Churn &amp; Revenue)
+                      </h3>
+                      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                        Live PostgreSQL SaaS analytics across all registered hospital institutions and subscription plans.
+                      </p>
+                    </div>
+                    <button type="button" onClick={loadData} className="btn-outline-gold" style={{ padding: '4px 10px', fontSize: '0.74rem' }}>
+                      Refresh Analytics
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginBottom: '14px' }}>
+                    {[
+                      { label: 'New This Month', val: tenantAnalytics?.summary?.newTenantsThisMonth ?? 0, color: '#38bdf8' },
+                      { label: 'Tenant Growth', val: `${tenantAnalytics?.summary?.tenantGrowthRatePct ?? 0}%`, color: 'var(--status-online)' },
+                      { label: 'Retention Rate', val: `${tenantAnalytics?.summary?.tenantRetentionRatePct ?? 100}%`, color: 'var(--status-online)' },
+                      { label: 'Churn Rate', val: `${tenantAnalytics?.summary?.tenantChurnRatePct ?? 0}%`, color: 'var(--status-warning)' },
+                      { label: 'Subscription Revenue', val: `$${(tenantAnalytics?.summary?.totalSubscriptionRevenue ?? 0).toLocaleString()}`, color: 'var(--gold-300)' }
+                    ].map((card, i) => (
+                      <div key={i} style={{ padding: '12px', borderRadius: '8px', background: 'rgba(0,0,0,0.42)', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
+                        <div style={{ fontSize: '1.35rem', fontWeight: 800, color: card.color, fontFamily: 'var(--font-mono)' }}>{card.val}</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>{card.label}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
+                    <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(6, 12, 24, 0.72)', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--gold-300)', marginBottom: '8px' }}>Monthly Registrations (Last 6 Months)</div>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {(tenantAnalytics?.monthlyRegistrations || []).map((m) => (
+                          <div key={m.month} style={{ padding: '6px 10px', borderRadius: '6px', background: 'rgba(0,0,0,0.45)', fontSize: '0.74rem' }}>
+                            <span style={{ color: 'var(--text-muted)' }}>{m.month}: </span>
+                            <strong style={{ color: '#fff', fontFamily: 'var(--font-mono)' }}>{m.count}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(6, 12, 24, 0.72)', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--gold-300)', marginBottom: '8px' }}>Revenue by Subscription Plan</div>
+                      {(tenantAnalytics?.revenueByPlan || []).length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.74rem' }}>
+                          {tenantAnalytics.revenueByPlan.map((rp) => (
+                            <div key={rp.plan} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                              <span style={{ color: '#fff' }}>{rp.plan} ({rp.subscriptionsCount})</span>
+                              <strong style={{ color: 'var(--gold-300)', fontFamily: 'var(--font-mono)' }}>${rp.revenue.toLocaleString()}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>No records available</div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 {/* System Users & Role Registry (Developer Dashboard -> System Users -> User Details) */}
@@ -3252,6 +3446,30 @@ export function ClinicalCareView() {
                       <input type="text" placeholder="City" value={tenantForm.city} onChange={e => setTenantForm({ ...tenantForm, city: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
                     </div>
                     <input required type="text" placeholder="Street Address *" value={tenantForm.address} onChange={e => setTenantForm({ ...tenantForm, address: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                      <input type="text" placeholder="Official Website (https://...)" value={tenantForm.website} onChange={e => setTenantForm({ ...tenantForm, website: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                      <input type="text" placeholder="Registration Number" value={tenantForm.registrationNumber} onChange={e => setTenantForm({ ...tenantForm, registrationNumber: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                      <input type="text" placeholder="Business License Number" value={tenantForm.licenseNumber} onChange={e => setTenantForm({ ...tenantForm, licenseNumber: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <input type="text" placeholder="Tax Identification Number (TIN)" value={tenantForm.taxId} onChange={e => setTenantForm({ ...tenantForm, taxId: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                      <input type="text" placeholder="Institution Logo URL (optional)" value={tenantForm.logoUrl} onChange={e => setTenantForm({ ...tenantForm, logoUrl: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <input type="number" step="any" placeholder="GPS Latitude (e.g. 5.6037)" value={tenantForm.latitude} onChange={e => setTenantForm({ ...tenantForm, latitude: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                      <input type="number" step="any" placeholder="GPS Longitude (e.g. -0.1870)" value={tenantForm.longitude} onChange={e => setTenantForm({ ...tenantForm, longitude: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                    </div>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--gold-300)', textTransform: 'uppercase', marginTop: '4px' }}>
+                      Authorized Representative Information
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <input type="text" placeholder="Authorized Rep Full Name" value={tenantForm.representativeName} onChange={e => setTenantForm({ ...tenantForm, representativeName: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                      <input type="text" placeholder="Authorized Rep Position" value={tenantForm.representativePosition} onChange={e => setTenantForm({ ...tenantForm, representativePosition: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <input type="email" placeholder="Authorized Rep Email" value={tenantForm.representativeEmail} onChange={e => setTenantForm({ ...tenantForm, representativeEmail: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                      <input type="text" placeholder="Authorized Rep Phone" value={tenantForm.representativePhone} onChange={e => setTenantForm({ ...tenantForm, representativePhone: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
+                    </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px', borderRadius: '6px', background: 'rgba(6, 12, 24, 0.65)', border: '1px solid var(--border-subtle)', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                         <input type="checkbox" required checked={tenantForm.termsAccepted} onChange={e => setTenantForm({ ...tenantForm, termsAccepted: e.target.checked })} />
@@ -5069,7 +5287,7 @@ export function ClinicalCareView() {
               setWorkOrderForm({
                 equipmentId: '', orderType: 'CORRECTIVE_BREAKDOWN',
               priority: 'STAT_EMERGENCY_BREAKDOWN', failureDescription: '',
-              reportedBy: 'Nurse In-Charge, ICU', assignedEngineer: 'Lead Biomedical Engineer'
+              reportedBy: '', assignedEngineer: ''
       });
               loadAll();
     } catch (err) {
@@ -5936,8 +6154,8 @@ export function ClinicalCareView() {
                 setGrnForm({
                   purchaseOrderId: po.id,
                   waybillOrInvoiceNumber: '',
-                  receivedBy: 'Storekeeper Boateng',
-                  inspectedBy: 'QA Inspector E. Mensah',
+                  receivedBy: getSignedInActorName('Procurement Officer'),
+                  inspectedBy: getSignedInActorName('Quality Inspector'),
                   inspectionStatus: 'INSPECTION_PASSED',
                   temperatureCompliant: true,
                   notes: '',
@@ -6989,8 +7207,8 @@ export function ClinicalCareView() {
   const handleVerifyCredential = async (id, staffName) => {
     try {
                   await api.verifyCredential(id, {
-                    verifiedBy: 'Prof. Kwame Asante (Medical Director)',
-                    verificationNotes: 'Verified directly on National Professional Regulatory Council portal.'
+                    verifiedBy: getSignedInActorName('Hospital Administrator'),
+                    verificationNotes: 'Verified against official professional regulatory registry.'
                   });
                 setFeedback({type: 'success', msg: `Credential verified for ${staffName}` });
                 loadData();
@@ -7039,7 +7257,7 @@ export function ClinicalCareView() {
     try {
                   await api.adjudicateLeaveRequest(id, {
                     status,
-                    approvedBy: 'HR Directorate',
+                    approvedBy: getSignedInActorName('HR Manager'),
                     comments: status === 'APPROVED' ? 'Relieving clinician verified and clinical duties covered.' : 'Requires roster adjustment before leave can be cleared.'
                   });
                 setFeedback({type: 'success', msg: `Leave request for ${staffName} marked as ${status}` });
@@ -7482,11 +7700,14 @@ export function ClinicalCareView() {
                     </div>
                   )}
 
-                  {/* Tab 4: Biometric Attendance & Leave */}
+                  {/* Tab 4: Geolocation & Live Camera Attendance Security + Leave */}
                   {activeTab === 'ATTENDANCE_LEAVE' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-                      {/* Left Column: Attendance */}
-                      <div className="glass-panel" style={{ padding: '20px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                      <AttendanceSecurityPanel mode="embedded" onAttendanceUpdated={fetchHRData} />
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                        {/* Left Column: Attendance */}
+                        <div className="glass-panel" style={{ padding: '20px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                           <h3 style={{ fontSize: '1rem', color: 'var(--gold-400)', fontWeight: 700, margin: 0 }}>
                             Biometric Clock-In / Clock-Out
@@ -7595,6 +7816,7 @@ export function ClinicalCareView() {
                             No active leave requests filed.
                           </div>
                         )}
+                      </div>
                       </div>
                     </div>
                   )}
@@ -8284,11 +8506,11 @@ export function ClinicalCareView() {
                 patientMrn: '',
                 infectionType: 'SSI',
                 isolationPrecautions: 'CONTACT',
-                wardLocation: 'Surgical Ward',
-                bedNumber: 'Bed-07',
-                confirmedPathogen: 'MRSA (Methicillin-Resistant Staphylococcus aureus)',
-                antibioticResistanceProfile: 'Resistant to Oxacillin/Methicillin, Susceptible to Vancomycin',
-                attendingPhysician: 'Dr. Yaw Addo'
+                wardLocation: '',
+                bedNumber: '',
+                confirmedPathogen: '',
+                antibioticResistanceProfile: '',
+                attendingPhysician: ''
       });
                 loadAll();
     } catch (err) {

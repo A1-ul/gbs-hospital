@@ -14,6 +14,7 @@ const prisma = require("../src/core/database/prisma.client");
 
 describe("Phase 10: Billing, Invoicing, NHIS Integration, Insurance Claims & Financial Subsystem", () => {
     let devToken;
+    let adminToken;
     let accountantToken;
     let accountantUser;
     let receptionistToken;
@@ -44,6 +45,16 @@ describe("Phase 10: Billing, Invoicing, NHIS Integration, Insurance Claims & Fin
         expect(devLoginRes.status).toBe(200);
         devToken = devLoginRes.body.data.token;
         expect(devToken).toBeDefined();
+
+        const adminLoginRes = await request(app)
+            .post("/api/v1/auth/login")
+            .send({
+                email: "admin@gbs.com",
+                password: process.env.BOOTSTRAP_ADMIN_PASSWORD || "Admin123"
+            });
+        expect(adminLoginRes.status).toBe(200);
+        adminToken = adminLoginRes.body.data.token;
+        expect(adminToken).toBeDefined();
 
         // 2. Fetch or create test hospital
         testHospital = await prisma.hospital.findFirst({
@@ -80,7 +91,7 @@ describe("Phase 10: Billing, Invoicing, NHIS Integration, Insurance Claims & Fin
 
         const approveAcct = await request(app)
             .patch(`/api/v1/users/${acctId}/approve`)
-            .set("Authorization", `Bearer ${devToken}`);
+            .set("Authorization", `Bearer ${adminToken}`);
         expect(approveAcct.status).toBe(200);
 
         const acctLogin = await request(app)
@@ -109,7 +120,7 @@ describe("Phase 10: Billing, Invoicing, NHIS Integration, Insurance Claims & Fin
 
         const approveRecep = await request(app)
             .patch(`/api/v1/users/${recepId}/approve`)
-            .set("Authorization", `Bearer ${devToken}`);
+            .set("Authorization", `Bearer ${adminToken}`);
         expect(approveRecep.status).toBe(200);
 
         const recepLogin = await request(app)

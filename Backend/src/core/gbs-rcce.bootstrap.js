@@ -63,6 +63,55 @@ const HOSPITAL_CUSTOM_RESPONSES = Object.freeze({
         category: "SURGERY",
         message: "Surgical procedure booked and operating theatre assigned."
     },
+    ATTENDANCE_LOCATION_SAVED: {
+        code: "ATTENDANCE_LOCATION_SAVED",
+        httpStatus: 201,
+        severity: "INFO",
+        category: "ATTENDANCE_SECURITY",
+        message: "Approved attendance location and geofence configuration saved."
+    },
+    ATTENDANCE_POLICY_UPDATED: {
+        code: "ATTENDANCE_POLICY_UPDATED",
+        httpStatus: 200,
+        severity: "INFO",
+        category: "ATTENDANCE_SECURITY",
+        message: "Organization attendance security policy updated."
+    },
+    ATTENDANCE_CAPTURE_AUTHORIZED: {
+        code: "ATTENDANCE_CAPTURE_AUTHORIZED",
+        httpStatus: 200,
+        severity: "INFO",
+        category: "ATTENDANCE_SECURITY",
+        message: "Location verified. Short-lived single-use attendance camera authorization issued."
+    },
+    ATTENDANCE_CLOCK_IN_VERIFIED: {
+        code: "ATTENDANCE_CLOCK_IN_VERIFIED",
+        httpStatus: 201,
+        severity: "INFO",
+        category: "ATTENDANCE_SECURITY",
+        message: "Clock-in verified with authorized geolocation and live camera proof."
+    },
+    ATTENDANCE_CLOCK_OUT_VERIFIED: {
+        code: "ATTENDANCE_CLOCK_OUT_VERIFIED",
+        httpStatus: 200,
+        severity: "INFO",
+        category: "ATTENDANCE_SECURITY",
+        message: "Clock-out verified with authorized geolocation and live camera proof."
+    },
+    ATTENDANCE_EXCEPTION_SUBMITTED: {
+        code: "ATTENDANCE_EXCEPTION_SUBMITTED",
+        httpStatus: 201,
+        severity: "INFO",
+        category: "ATTENDANCE_SECURITY",
+        message: "Attendance exception request submitted for authorized administrative review."
+    },
+    ATTENDANCE_EXCEPTION_REVIEWED: {
+        code: "ATTENDANCE_EXCEPTION_REVIEWED",
+        httpStatus: 200,
+        severity: "INFO",
+        category: "ATTENDANCE_SECURITY",
+        message: "Attendance exception request reviewed and recorded in audit log."
+    },
     EMERGENCY_DISPATCHED: {
         code: "EMERGENCY_DISPATCHED",
         httpStatus: 201,

@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.service';
+import { useLocale } from '../../context/LocaleContext';
 import { Eye, PlusCircle, RefreshCw, Search, AlertTriangle, CheckCircle, Activity } from 'lucide-react';
 
 export default function EyeClinicView({ onNavigateDetail }) {
+  const { t, activeLanguage } = useLocale();
   const [telemetry, setTelemetry] = useState(null);
   const [exams, setExams] = useState([]);
   const [patients, setPatients] = useState([]);

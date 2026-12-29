@@ -110,7 +110,7 @@ export default function UniversalDetailPage({
           overview: overview?.metrics || {},
           totalWards: Array.isArray(wards) ? wards.length : 0,
           totalOperatingTheatres: Array.isArray(theatres) ? theatres.length : 0,
-          registeredInstitutions: Array.isArray(tenants) ? tenants.length : (overview?.metrics?.totalTenants ?? 1),
+          registeredInstitutions: Array.isArray(tenants) ? tenants.length : (overview?.metrics?.totalTenants ?? 0),
           internationalRegion: {
             country: intlProfile?.countryName || activeCountry.name,
             currency: intlProfile?.currencyCode || activeCountry.currencyCode,

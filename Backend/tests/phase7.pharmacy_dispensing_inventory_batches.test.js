@@ -14,6 +14,7 @@ const prisma = require("../src/core/database/prisma.client");
 
 describe("Phase 7: Enterprise Pharmacy, Batch Tracking, FEFO Dispensing & Telemetry", () => {
     let devToken;
+    let adminToken;
     let pharmacistToken;
     let testHospital;
     let testPatient;
@@ -39,6 +40,16 @@ describe("Phase 7: Enterprise Pharmacy, Batch Tracking, FEFO Dispensing & Teleme
         expect(devLoginRes.status).toBe(200);
         devToken = devLoginRes.body.data.token;
         expect(devToken).toBeDefined();
+
+        const adminLoginRes = await request(app)
+            .post("/api/v1/auth/login")
+            .send({
+                email: "admin@gbs.com",
+                password: process.env.BOOTSTRAP_ADMIN_PASSWORD || "Admin123"
+            });
+        expect(adminLoginRes.status).toBe(200);
+        adminToken = adminLoginRes.body.data.token;
+        expect(adminToken).toBeDefined();
 
         // 2. Fetch or create test hospital
         testHospital = await prisma.hospital.findFirst({
@@ -75,7 +86,7 @@ describe("Phase 7: Enterprise Pharmacy, Batch Tracking, FEFO Dispensing & Teleme
 
         const approveRes = await request(app)
             .patch(`/api/v1/users/${pharmId}/approve`)
-            .set("Authorization", `Bearer ${devToken}`);
+            .set("Authorization", `Bearer ${adminToken}`);
         expect(approveRes.status).toBe(200);
 
         const pharmLogin = await request(app)

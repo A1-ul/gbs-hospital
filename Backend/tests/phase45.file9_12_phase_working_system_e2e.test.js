@@ -71,7 +71,7 @@ describe("Phase 45: File 9 — 12-Phase Working System & Cross-Module End-to-End
         const [devLogin, adminLogin] = await Promise.all([
             request(app).post("/api/v1/auth/login").send({
                 email: process.env.DEVELOPER_ROOT_EMAIL || "gabosei48@gmail.com",
-                password: process.env.DEVELOPER_ROOT_PASSWORD || "CiTestDevPassword2026!"
+                password: process.env.DEVELOPER_ROOT_PASSWORD || "DevBootstrap123!"
             }),
             request(app).post("/api/v1/auth/login").send({
                 email: "admin@gbs.com",

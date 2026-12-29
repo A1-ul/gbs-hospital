@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { SUPPORTED_LANGUAGES, TRANSLATIONS } from '../i18n/translations';
 import { INTERNATIONAL_COUNTRIES, GLOBAL_REGIONS } from '../i18n/countries';
+import { applyDomTranslation, startDomTranslationObserver } from '../i18n/domTranslator';
 import { api } from '../services/api.service';
 
 const LocaleContext = createContext(null);
@@ -39,12 +40,27 @@ export function LocaleProvider({ children }) {
     [countries, countryCode]
   );
 
-  // Sync HTML lang & RTL/LTR direction whenever language changes
+  const languageCodeRef = useRef(languageCode);
+  languageCodeRef.current = languageCode;
+
+  // Sync HTML lang & RTL/LTR direction and apply lossless full-system DOM translation
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.documentElement.lang = activeLanguage.code;
     document.documentElement.dir = activeLanguage.dir || 'ltr';
+    const rootEl = document.getElementById('root') || document.body;
+    if (rootEl) {
+      applyDomTranslation(rootEl, activeLanguage.code);
+    }
   }, [activeLanguage]);
+
+  // Keep dynamically mounted dashboards, tables, and modals translated live
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const rootEl = document.getElementById('root') || document.body;
+    if (!rootEl) return undefined;
+    return startDomTranslationObserver(rootEl, () => languageCodeRef.current);
+  }, []);
 
   // Hydrate authoritative catalog + hospital default profile from Backend API
   useEffect(() => {

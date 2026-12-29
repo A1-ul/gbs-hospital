@@ -290,7 +290,7 @@ async function getAiDeveloperAssistantDiagnostics() {
         analyzedAt: new Date().toISOString(),
         architectureHealthScore: Math.max(0, healthScore),
         systemSummary: {
-            totalPrismaModels: 126,
+            totalPrismaModels: 133,
             activeSessions,
             totalUsers,
             totalPatients,

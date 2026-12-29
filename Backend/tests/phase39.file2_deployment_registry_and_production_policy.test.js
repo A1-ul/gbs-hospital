@@ -63,7 +63,7 @@ describe("Phase 39 — File 2 Central Deployment Registry, 126-Model Backup Pari
         expect(sys.hostingPlan).toContain("Render");
     });
 
-    test("3. Backup service covers 100% of Prisma schema models (126/126) and Render-only config has zero Vercel/Netlify/Railway refs", () => {
+    test("3. Backup service covers 100% of Prisma schema models (133/133) and Render-only config has zero Vercel/Netlify/Railway refs", () => {
         const rootDir = path.resolve(__dirname, "../..");
         const schema = fs.readFileSync(path.join(rootDir, "Backend", "prisma", "schema.prisma"), "utf8");
         const backupSvc = fs.readFileSync(
@@ -77,8 +77,8 @@ describe("Phase 39 — File 2 Central Deployment Registry, 126-Model Backup Pari
         expect(blockMatch).toBeTruthy();
         const backupModels = [...blockMatch[1].matchAll(/"([a-zA-Z0-9_]+)"/g)].map((m) => m[1]);
 
-        expect(schemaModels.length).toBe(126);
-        expect(backupModels.length).toBe(126);
+        expect(schemaModels.length).toBe(133);
+        expect(backupModels.length).toBe(133);
         expect(schemaModels.filter((m) => !backupModels.includes(m))).toEqual([]);
 
         expect(renderYaml).toContain("gbs-hospital-system");

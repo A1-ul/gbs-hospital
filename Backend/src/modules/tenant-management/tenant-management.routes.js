@@ -34,6 +34,14 @@ router.get(
     controller.getDeveloperConsoleSummary
 );
 
+// Enterprise Tenant Analytics Center (Growth, Retention, Churn, Revenue by Plan & Tenant)
+router.get(
+    "/analytics/summary",
+    authMiddleware,
+    authorizeRoles(...DEVELOPER_ROLES),
+    controller.getTenantAnalyticsCenter
+);
+
 // List all tenants / institutions
 router.get(
     "/",
@@ -136,6 +144,38 @@ router.post(
     authMiddleware,
     authorizeRoles(...DEVELOPER_ROLES),
     controller.extendSubscription
+);
+
+// Verify tenant email & phone contact stage
+router.post(
+    "/:id/verify-contact",
+    authMiddleware,
+    authorizeRoles(...DEVELOPER_ROLES),
+    controller.verifyTenantContact
+);
+
+// Reset tenant institutional administrator credentials & active sessions
+router.post(
+    "/:id/reset-admin",
+    authMiddleware,
+    authorizeRoles(...DEVELOPER_ROLES),
+    controller.resetTenantAdministrator
+);
+
+// Reset tenant subscription to a fresh cycle
+router.post(
+    "/:id/reset-subscription",
+    authMiddleware,
+    authorizeRoles(...DEVELOPER_ROLES),
+    controller.resetTenantSubscription
+);
+
+// View tenant operational usage, storage & health telemetry
+router.get(
+    "/:id/usage",
+    authMiddleware,
+    authorizeRoles(...DEVELOPER_ROLES),
+    controller.getTenantUsageAndStorage
 );
 
 // Initiate WebRTC video call session with institution

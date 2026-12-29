@@ -4275,6 +4275,221 @@ model PaymentWebhookEvent {
   @@index([receivedAt])
 }
 
+/**
+ * ====================================================
+ * GBS UNIVERSAL GEOLOCATION & CAMERA ATTENDANCE SECURITY ENGINE
+ * Multi-Tenant, Multi-Branch Geofence, Single-Use Camera Token,
+ * Anti-Spoofing Risk Ledger & Controlled Exception Architecture
+ * ====================================================
+ */
+
+model OrganizationAttendanceLocation {
+  id                  String    @id @default(uuid())
+  locationCode        String    @unique // e.g. LOC-2026-0001
+  tenantId            String?
+  hospitalId          String
+  branchCode          String    @default("MAIN")
+  name                String
+  address             String?
+  latitude            Float
+  longitude           Float
+  radiusMeters        Float     @default(100.0)
+  polygonGeoJson      Json?     // Optional GeoJSON polygon [[lng, lat], ...]
+  maxAccuracyMeters   Float     @default(50.0)
+  status              String    @default("ACTIVE") // ACTIVE, INACTIVE, SUSPENDED
+  effectiveDate       DateTime  @default(now())
+  configuredBy        String?
+  modifiedBy          String?
+  modificationHistory Json?     // Append-only modification log
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  assignments         EmployeeAttendanceLocationAssignment[]
+  captureSessions     AttendanceCaptureSession[]
+
+  @@index([hospitalId])
+  @@index([tenantId])
+  @@index([branchCode])
+  @@index([status])
+}
+
+model AttendancePolicyConfiguration {
+  id                         String   @id @default(uuid())
+  tenantId                   String?
+  hospitalId                 String   @unique
+  enforceGeofence            Boolean  @default(true)
+  requireAccuracyValidation  Boolean  @default(true)
+  maxAccuracyMeters          Float    @default(50.0)
+  maxLocationAgeSeconds      Int      @default(60)
+  requireLiveCamera          Boolean  @default(true)
+  detectMockLocations        Boolean  @default(true)
+  requireSubmitTimeRecheck   Boolean  @default(true)
+  tokenTtlSeconds            Int      @default(120)
+  allowManualOverride        Boolean  @default(true)
+  allowOfflineExceptionQueue Boolean  @default(true)
+  retentionDays              Int      @default(365)
+  updatedBy                  String?
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model EmployeeAttendanceLocationAssignment {
+  id           String                         @id @default(uuid())
+  tenantId     String?
+  hospitalId   String
+  userId       String
+  staffCode    String?
+  employeeName String
+  locationId   String
+  location     OrganizationAttendanceLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  isPrimary    Boolean                        @default(false)
+  active       Boolean                        @default(true)
+  assignedBy   String?
+  createdAt    DateTime                       @default(now())
+  updatedAt    DateTime                       @updatedAt
+
+  @@unique([hospitalId, userId, locationId])
+  @@index([hospitalId])
+  @@index([tenantId])
+  @@index([userId])
+  @@index([locationId])
+  @@index([active])
+}
+
+model AttendanceCaptureSession {
+  id                 String                         @id @default(uuid())
+  sessionCode        String                         @unique // e.g. CAP-2026-000001
+  tokenHash          String                         @unique // SHA-256 of opaque single-use token
+  tenantId           String?
+  hospitalId         String
+  userId             String
+  employeeName       String
+  locationId         String
+  location           OrganizationAttendanceLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  actionType         String                         // CLOCK_IN, CLOCK_OUT
+  status             String                         @default("AUTHORIZED") // AUTHORIZED, CONSUMED, EXPIRED, REVOKED
+  deviceFingerprint  String?
+  ipAddress          String?
+  authLatitude       Float
+  authLongitude      Float
+  authAccuracyMeters Float
+  authDistanceMeters Float
+  riskScore          Int                            @default(0)
+  riskFlags          Json?
+  expiresAt          DateTime
+  consumedAt         DateTime?
+  createdAt          DateTime                       @default(now())
+
+  @@index([hospitalId])
+  @@index([tenantId])
+  @@index([userId])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+model AttendanceVerificationRecord {
+  id                   String    @id @default(uuid())
+  tenantId             String?
+  hospitalId           String
+  userId               String
+  employeeName         String
+  department           String    @default("GENERAL")
+  staffAttendanceId    String?
+  captureSessionId     String?
+  locationId           String?
+  locationName         String?
+  actionType           String    // CLOCK_IN, CLOCK_OUT
+  verificationMethod   String    // LIVE_GEOFENCE_CAMERA, ADMIN_OVERRIDE_EXCEPTION, OFFLINE_PENDING_REVIEW
+  verificationStatus   String    @default("VERIFIED") // VERIFIED, FLAGGED_REVIEW, APPROVED_OVERRIDE, REJECTED
+  serverTimestamp      DateTime  @default(now())
+  submitLatitude       Float?
+  submitLongitude      Float?
+  submitAccuracyMeters Float?
+  submitDistanceMeters Float?
+  photoSha256          String?
+  photoMimeType        String?
+  photoSizeBytes       Int?
+  cameraFacingMode     String?
+  photoProofData       String?   // Base64 capture evidence or storage URI
+  deviceFingerprint    String?
+  ipAddress            String?
+  riskScore            Int       @default(0)
+  riskFlags            Json?
+  reviewNotes          String?
+  reviewedBy           String?
+  reviewedAt           DateTime?
+  createdAt            DateTime  @default(now())
+
+  @@index([hospitalId])
+  @@index([tenantId])
+  @@index([userId])
+  @@index([actionType])
+  @@index([verificationMethod])
+  @@index([photoSha256])
+  @@index([serverTimestamp])
+}
+
+model AttendanceSecurityEvent {
+  id                String   @id @default(uuid())
+  tenantId          String?
+  hospitalId        String
+  userId            String?
+  employeeName      String?
+  locationId        String?
+  actionType        String?  // CLOCK_IN, CLOCK_OUT, CONFIG, EXCEPTION
+  eventType         String   // LOCATION_VERIFIED, OUTSIDE_GEOFENCE, GPS_ACCURACY_FAILED, MOCK_LOCATION_SUSPECTED, STALE_LOCATION, TOKEN_EXPIRED, TOKEN_REUSED, TOKEN_MISMATCH, DUPLICATE_IMAGE_HASH, UNAUTHORIZED_BRANCH, DUPLICATE_ATTENDANCE, ADMIN_OVERRIDE_APPROVED
+  severity          String   @default("INFO") // INFO, WARNING, HIGH, CRITICAL
+  message           String
+  latitude          Float?
+  longitude         Float?
+  accuracyMeters    Float?
+  distanceMeters    Float?
+  deviceFingerprint String?
+  ipAddress         String?
+  metadata          Json?
+  createdAt         DateTime @default(now())
+
+  @@index([hospitalId])
+  @@index([tenantId])
+  @@index([userId])
+  @@index([eventType])
+  @@index([severity])
+  @@index([createdAt])
+}
+
+model AttendanceExceptionRequest {
+  id                   String    @id @default(uuid())
+  requestCode          String    @unique // e.g. EXC-2026-000001
+  tenantId             String?
+  hospitalId           String
+  userId               String
+  employeeName         String
+  department           String    @default("GENERAL")
+  locationId           String?
+  actionType           String    // CLOCK_IN, CLOCK_OUT
+  exceptionCategory    String    // GPS_SIGNAL_FAILURE, DEVICE_MALFUNCTION, CAMERA_MALFUNCTION, INTERNET_INTERRUPTION, EMERGENCY_OFFSITE_DUTY, AUTHORIZED_OFFSITE, APPROVED_REMOTE_WORK
+  reason               String
+  supportingEvidence   String?
+  requestedTimestamp   DateTime  @default(now())
+  status               String    @default("PENDING_REVIEW") // PENDING_REVIEW, APPROVED, REJECTED
+  reviewedBy           String?
+  reviewedAt           DateTime?
+  reviewNotes          String?
+  linkedAttendanceId   String?
+  linkedVerificationId String?
+  auditReference       String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([hospitalId])
+  @@index([tenantId])
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
 
 
 

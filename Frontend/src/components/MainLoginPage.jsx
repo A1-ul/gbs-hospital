@@ -1,0 +1,1079 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Lock, Mail, AlertCircle, CheckCircle, Check, Zap, KeyRound,
+  ArrowLeft, Globe, Languages, Sun, Moon, Contrast, Activity, Shield, Video
+} from 'lucide-react';
+import RolePresentationVoiceAssistant from './RolePresentationVoiceAssistant';
+import { api } from '../services/api.service';
+import { connectionManager, CONNECTION_STATES } from '../services/connection.manager';
+import { ROLES, ROLE_CATEGORIES } from './Header';
+import { useLocale } from '../context/LocaleContext';
+import { useTheme } from '../context/ThemeContext';
+
+export default function MainLoginPage({
+  onLoginSuccess,
+  onOpenDeveloperPortal,
+  facilityBranding,
+  demoModeEnabled = false,
+  initialRole = 'DOCTOR'
+}) {
+  const {
+    t,
+    languageCode,
+    activeLanguage,
+    languages,
+    setLanguage,
+    countryCode,
+    activeCountry,
+    countries,
+    setCountry
+  } = useLocale();
+  const { themeMode, setThemeMode, themes } = useTheme();
+
+  // Step 32 Developer Isolation: DEVELOPER is strictly excluded from visible Main Login roles
+  const selectableRoles = ROLES.filter((r) => r.id !== 'DEVELOPER');
+  const safeInitialRole =
+    initialRole && initialRole !== 'DEVELOPER' && selectableRoles.some((r) => r.id === initialRole)
+      ? initialRole
+      : 'DOCTOR';
+
+  const [mode, setMode] = useState('signin'); // signin | signup | forgot
+  const [selectedRole, setSelectedRole] = useState(safeInitialRole);
+  const [roleCategory, setRoleCategory] = useState('ALL');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [phone, setPhone] = useState('');
+
+  // Forgot / Reset Password
+  const [resetRequested, setResetRequested] = useState(false);
+  const [resetTokenInput, setResetTokenInput] = useState('');
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [devResetHint, setDevResetHint] = useState(null);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
+  const [connState, setConnState] = useState(() => connectionManager.getState());
+  const [showWalkthroughGuide, setShowWalkthroughGuide] = useState(false);
+
+  // Discreet Hidden Developer Entry on Main Login Page (zero public UI exposure)
+  const logoTapRef = useRef({ count: 0, lastAt: 0 });
+
+  useEffect(() => {
+    const unsub = connectionManager.subscribe((next) => setConnState(next));
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, []);
+
+  // Discreet keyboard shortcut (Ctrl+Shift+Alt+D) on Main Login Page
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.ctrlKey && e.shiftKey && e.altKey && (e.key === 'D' || e.key === 'd')) {
+        e.preventDefault();
+        if (typeof onOpenDeveloperPortal === 'function') {
+          onOpenDeveloperPortal();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onOpenDeveloperPortal]);
+
+  const handleCrestHiddenAccess = () => {
+    const now = Date.now();
+    if (now - logoTapRef.current.lastAt > 2800) {
+      logoTapRef.current.count = 1;
+    } else {
+      logoTapRef.current.count += 1;
+    }
+    logoTapRef.current.lastAt = now;
+
+    if (logoTapRef.current.count >= 5) {
+      logoTapRef.current.count = 0;
+      if (typeof onOpenDeveloperPortal === 'function') {
+        onOpenDeveloperPortal();
+      }
+    }
+  };
+
+  const currentRoleObj =
+    selectableRoles.find((r) => r.id === selectedRole) || selectableRoles[0];
+  const visibleCategoryRoles = selectableRoles.filter(
+    (r) => roleCategory === 'ALL' || r.category === roleCategory
+  );
+
+  const activeHospitalName =
+    facilityBranding?.hospitalName || 'GBS Premier Specialist Teaching Hospital';
+  const activeHospitalMotto =
+    facilityBranding?.motto || facilityBranding?.facilityTagline || 'Smart Healthcare, Better Care.';
+
+  const handleStartSupervisedDemo = async () => {
+    if (!demoModeEnabled || selectedRole === 'DEVELOPER') return;
+    setError(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    try {
+      const res = await api.startDemoSession(selectedRole);
+      localStorage.setItem('gbs_token', res.token);
+      localStorage.setItem('gbs_user', JSON.stringify(res.user));
+      localStorage.setItem('gbs_role', res.user?.role || selectedRole);
+      onLoginSuccess(res.user);
+    } catch (err) {
+      setError(err.message || 'Supervised training session is not available.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    try {
+      if (!resetRequested) {
+        const res = await api.forgotPassword(email.trim());
+        setResetRequested(true);
+        setDevResetHint(res?.devVerificationToken || null);
+        setSuccessMsg(
+          res?.message ||
+            'Password reset request recorded. Enter your recovery code below to set a new password.'
+        );
+      } else {
+        if (newPasswordInput !== confirmNewPassword) {
+          setError('New password and confirmation do not match.');
+          setLoading(false);
+          return;
+        }
+        const res = await api.resetPassword({
+          email: email.trim(),
+          resetToken: resetTokenInput.trim(),
+          newPassword: newPasswordInput
+        });
+        setSuccessMsg(res?.message || 'Password updated successfully. You may now sign in.');
+        setResetRequested(false);
+        setResetTokenInput('');
+        setNewPasswordInput('');
+        setConfirmNewPassword('');
+        setDevResetHint(null);
+        setPassword('');
+        setMode('signin');
+      }
+    } catch (err) {
+      setError(err.message || 'Password recovery failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (mode === 'forgot') {
+      return handleForgotSubmit(e);
+    }
+
+    setError(null);
+    setSuccessMsg(null);
+    setLoading(true);
+
+    try {
+      if (mode === 'signup') {
+        const res = await api.signup({
+          email: email.trim(),
+          password,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          phone: phone.trim(),
+          role: selectedRole
+        });
+        const approvalNotice =
+          selectedRole === 'ADMINISTRATOR'
+            ? 'Institutional Administrator account submitted. Awaiting GBS Platform approval before activation.'
+            : 'Registration submitted successfully. Awaiting Hospital Administrator approval before activation.';
+        setSuccessMsg(res.message || approvalNotice);
+        setPassword('');
+      } else {
+        const res = await api.login(email.trim(), password);
+        if (res?.user?.role === 'DEVELOPER') {
+          await api.logout().catch(() => {});
+          localStorage.removeItem('gbs_token');
+          localStorage.removeItem('gbs_user');
+          setError('Authorized system engineering accounts must sign in through the unlisted security portal.');
+          setLoading(false);
+          return;
+        }
+        localStorage.setItem('gbs_token', res.token);
+        localStorage.setItem('gbs_user', JSON.stringify(res.user));
+        localStorage.setItem('gbs_role', res.user?.role || selectedRole);
+        onLoginSuccess(res.user);
+      }
+    } catch (err) {
+      setError(err.message || 'Authentication failed. Please check your credentials.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const connColor =
+    connState?.state === CONNECTION_STATES.ONLINE
+      ? '#34d399'
+      : connState?.state === CONNECTION_STATES.DEGRADED
+        ? '#fbbf24'
+        : '#f87171';
+
+  const isSignUp = mode === 'signup';
+  const isForgot = mode === 'forgot';
+
+  return (
+    <div
+      data-role={selectedRole}
+      style={{
+        minHeight: '100vh',
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        background: '#091830',
+        color: '#F7F5EF',
+        overflowX: 'hidden'
+      }}
+    >
+      {/* Clear Real-Life Hospital & Selected Role Full-Page Background */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 0,
+          overflow: 'hidden',
+          pointerEvents: 'none'
+        }}
+      >
+        <img
+          key={currentRoleObj.loginBg || '/assets/images/hospital_hero_exterior.jpg'}
+          src={currentRoleObj.loginBg || '/assets/images/hospital_hero_exterior.jpg'}
+          alt={`${currentRoleObj.dept || 'Hospital'} Real-Life View`}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            opacity: 0.44,
+            transition: 'opacity 0.35s ease'
+          }}
+          onError={(e) => {
+            e.target.src = '/assets/images/hospital_hero_exterior.jpg';
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'linear-gradient(135deg, rgba(9, 24, 48, 0.90) 0%, rgba(9, 24, 48, 0.72) 50%, rgba(9, 24, 48, 0.93) 100%)'
+          }}
+        />
+      </div>
+
+      {/* Top Official Brand & Accessibility Control Bar */}
+      <header
+        style={{
+          position: 'relative',
+          zIndex: 5,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '12px',
+          padding: '14px 24px',
+          background: 'rgba(9, 24, 48, 0.92)',
+          borderBottom: '1px solid rgba(194, 155, 79, 0.35)',
+          backdropFilter: 'blur(10px)'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {/* Official GBS Crest Logo — Discreet 5-tap hidden engineering access trigger (zero public text/tooltip) */}
+          <button
+            type="button"
+            onClick={handleCrestHiddenAccess}
+            aria-label="GBS Official Hospital Emblem"
+            style={{
+              width: '50px',
+              height: '50px',
+              minWidth: '50px',
+              borderRadius: '10px',
+              border: '1.5px solid #C29B4F',
+              background: '#091830',
+              padding: '3px',
+              cursor: 'default',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.65)'
+            }}
+          >
+            <img
+              src="/gbs-official-logo.png"
+              alt="GBS Official Company Logo"
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain',
+                display: 'block',
+                borderRadius: '6px'
+              }}
+            />
+          </button>
+          <div>
+            <div
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                color: '#E7CF88',
+                letterSpacing: '0.09em',
+                textTransform: 'uppercase'
+              }}
+            >
+              GBS HOSPITAL MANAGEMENT SYSTEM
+            </div>
+            <div style={{ fontSize: '1.08rem', fontWeight: 800, color: '#FFFFFF' }}>
+              {activeHospitalName}
+            </div>
+            <div style={{ fontSize: '0.72rem', color: '#BAA479' }}>
+              {activeHospitalMotto} • {activeCountry.flag} {activeCountry.name} ({activeCountry.currencyCode})
+            </div>
+          </div>
+        </div>
+
+        {/* Live Status, Language, Country & Theme Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '5px 10px',
+              borderRadius: '999px',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              background: 'rgba(15, 27, 49, 0.9)',
+              border: `1px solid ${connColor}`,
+              color: connColor
+            }}
+          >
+            <Activity size={12} />
+            {connState?.state === CONNECTION_STATES.ONLINE
+              ? 'System Online'
+              : connState?.state === CONNECTION_STATES.DEGRADED
+                ? 'Reconnecting'
+                : 'Offline'}
+          </span>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: '#E7CF88' }}>
+            <Languages size={14} />
+            <select
+              aria-label="Select interface language"
+              value={languageCode}
+              onChange={(e) => setLanguage(e.target.value)}
+              style={{
+                padding: '5px 8px',
+                borderRadius: '6px',
+                background: 'rgba(15, 27, 49, 0.92)',
+                border: '1px solid rgba(194, 155, 79, 0.45)',
+                color: '#F7F5EF',
+                fontSize: '0.74rem'
+              }}
+            >
+              {languages.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  {lang.nativeName}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: '#E7CF88' }}>
+            <Globe size={14} />
+            <select
+              aria-label="Select hospital country"
+              value={countryCode}
+              onChange={(e) => setCountry(e.target.value)}
+              style={{
+                padding: '5px 8px',
+                borderRadius: '6px',
+                background: 'rgba(15, 27, 49, 0.92)',
+                border: '1px solid rgba(194, 155, 79, 0.45)',
+                color: '#F7F5EF',
+                fontSize: '0.74rem',
+                maxWidth: '175px'
+              }}
+            >
+              {countries.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.flag} {c.name} ({c.currencyCode})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div style={{ display: 'inline-flex', gap: '4px', background: 'rgba(15, 27, 49, 0.9)', padding: '3px', borderRadius: '7px', border: '1px solid rgba(194, 155, 79, 0.35)' }}>
+            {(themes || [{ id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }, { id: 'high-contrast', label: 'Contrast' }]).map((tm) => {
+              const active = themeMode === tm.id;
+              return (
+                <button
+                  key={tm.id}
+                  type="button"
+                  onClick={() => setThemeMode(tm.id)}
+                  aria-label={`Switch display mode to ${tm.label}`}
+                  style={{
+                    padding: '4px 8px',
+                    borderRadius: '5px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    background: active ? '#C29B4F' : 'transparent',
+                    color: active ? '#091830' : '#E7CF88'
+                  }}
+                >
+                  {tm.id === 'dark' && <Moon size={11} />}
+                  {tm.id === 'light' && <Sun size={11} />}
+                  {tm.id === 'high-contrast' && <Contrast size={11} />}
+                  <span>{tm.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Centered Login & Role Showcase Stage */}
+      <main
+        style={{
+          position: 'relative',
+          zIndex: 4,
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '28px 20px'
+        }}
+      >
+        <div
+          className="glass-panel"
+          style={{
+            width: '100%',
+            maxWidth: '1120px',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+            borderRadius: '16px',
+            overflow: 'hidden',
+            border: '1.5px solid #C29B4F',
+            boxShadow: '0 28px 70px rgba(0, 0, 0, 0.85), 0 0 36px rgba(194, 155, 79, 0.22)',
+            background: 'rgba(9, 24, 48, 0.94)'
+          }}
+        >
+          {/* Left Panel: Clear Real-Life Department & Role Showcase */}
+          <div
+            style={{
+              position: 'relative',
+              minHeight: '480px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              padding: '28px',
+              borderRight: '1px solid rgba(194, 155, 79, 0.28)',
+              background: '#091830'
+            }}
+          >
+            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+              <img
+                src={currentRoleObj.loginBg || '/assets/images/hospital_hero_exterior.jpg'}
+                alt={currentRoleObj.dept || currentRoleObj.name}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.72 }}
+                onError={(e) => {
+                  e.target.src = '/assets/images/hospital_hero_exterior.jpg';
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background:
+                    'linear-gradient(to top, rgba(9, 24, 48, 0.96) 14%, rgba(9, 24, 48, 0.42) 55%, rgba(9, 24, 48, 0.78) 100%)'
+                }}
+              />
+            </div>
+
+            <div style={{ position: 'relative', zIndex: 2 }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '5px 10px',
+                  borderRadius: '6px',
+                  background: 'rgba(9, 24, 48, 0.86)',
+                  border: '1px solid #C29B4F',
+                  color: '#E7CF88',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  marginBottom: '10px'
+                }}
+              >
+                <Shield size={12} /> {currentRoleObj.dept || 'Authorized Hospital Portal'}
+              </span>
+              <h1
+                className="header-3d"
+                style={{ fontSize: '1.9rem', fontWeight: 800, margin: '4px 0 8px', color: '#FFFFFF' }}
+              >
+                {/portal$/i.test(currentRoleObj.name || '')
+                  ? currentRoleObj.name
+                  : `${currentRoleObj.name} Portal`}
+              </h1>
+              <p style={{ fontSize: '0.9rem', color: '#F7F5EF', lineHeight: 1.5, maxWidth: '420px' }}>
+                {currentRoleObj.desc}
+              </p>
+            </div>
+
+            <div style={{ position: 'relative', zIndex: 2 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '14px',
+                  padding: '14px',
+                  borderRadius: '12px',
+                  background: 'rgba(9, 24, 48, 0.88)',
+                  border: '1px solid rgba(194, 155, 79, 0.42)',
+                  marginBottom: '12px'
+                }}
+              >
+                <div
+                  style={{
+                    width: '84px',
+                    height: '84px',
+                    borderRadius: '50%',
+                    border: '2.5px solid #C29B4F',
+                    overflow: 'hidden',
+                    flexShrink: 0,
+                    boxShadow: '0 6px 18px rgba(0, 0, 0, 0.75)'
+                  }}
+                >
+                  <img
+                    src={currentRoleObj.img}
+                    alt={currentRoleObj.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => {
+                      e.target.src = '/assets/images/portrait_doctor.jpg';
+                    }}
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#E7CF88', textTransform: 'uppercase' }}>
+                    Verified Role Workspace
+                  </div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#FFFFFF', marginTop: '2px' }}>
+                    {currentRoleObj.name}
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: '#D6D3CB', marginTop: '3px' }}>
+                    Real PostgreSQL authentication, audit trail & patient safety guardrails active 24/7.
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '8px',
+                  fontSize: '0.74rem',
+                  color: '#E7CF88'
+                }}
+              >
+                <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(9, 24, 48, 0.84)', border: '1px solid rgba(194, 155, 79, 0.25)' }}>
+                  <strong style={{ color: '#FFFFFF' }}>Production Security</strong>
+                  <div style={{ color: '#D6D3CB', fontSize: '0.7rem' }}>Role-gated & SHA-256 audited</div>
+                </div>
+                <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(9, 24, 48, 0.84)', border: '1px solid rgba(194, 155, 79, 0.25)' }}>
+                  <strong style={{ color: '#FFFFFF' }}>Emergency Line</strong>
+                  <div style={{ color: '#D6D3CB', fontSize: '0.7rem' }}>{activeCountry.name}: {activeCountry.emergencyNumber}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Panel: Role Selector + Sign In / Register / Password Recovery / Training Demo */}
+          <div style={{ padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: '14px', background: 'rgba(9, 24, 48, 0.96)' }}>
+            {/* Mode Tabs */}
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signin');
+                  setError(null);
+                  setSuccessMsg(null);
+                }}
+                className={mode === 'signin' ? 'btn-gold' : 'btn-outline-gold'}
+                style={{ flex: '1 1 110px', padding: '9px 12px', fontSize: '0.82rem', fontWeight: 700 }}
+              >
+                {t('auth.signIn', 'Sign In')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signup');
+                  setError(null);
+                  setSuccessMsg(null);
+                }}
+                className={mode === 'signup' ? 'btn-gold' : 'btn-outline-gold'}
+                style={{ flex: '1 1 130px', padding: '9px 12px', fontSize: '0.82rem', fontWeight: 700 }}
+              >
+                {t('auth.register', 'Register Account')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('forgot');
+                  setError(null);
+                  setSuccessMsg(null);
+                }}
+                className={mode === 'forgot' ? 'btn-gold' : 'btn-outline-gold'}
+                style={{ flex: '1 1 110px', padding: '9px 12px', fontSize: '0.82rem', fontWeight: 700 }}
+              >
+                <KeyRound size={13} /> Reset Password
+              </button>
+            </div>
+
+            {/* Role Selector (Compulsory Role Choice with Real-Life Portraits) */}
+            {!isForgot && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' }}>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#E7CF88', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    1. Select Your Hospital Role ({selectableRoles.length} Portals)
+                  </span>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                    {ROLE_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setRoleCategory(cat.id)}
+                        style={{
+                          padding: '2px 7px',
+                          borderRadius: '10px',
+                          fontSize: '0.66rem',
+                          fontWeight: roleCategory === cat.id ? 700 : 500,
+                          border: roleCategory === cat.id ? '1px solid #C29B4F' : '1px solid rgba(194,155,79,0.25)',
+                          background: roleCategory === cat.id ? '#C29B4F' : 'rgba(15, 27, 49, 0.7)',
+                          color: roleCategory === cat.id ? '#091830' : '#E7CF88',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {cat.icon} {cat.label.split(' ')[0]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))',
+                    gap: '6px',
+                    maxHeight: '148px',
+                    overflowY: 'auto',
+                    padding: '4px',
+                    borderRadius: '8px',
+                    background: 'rgba(6, 15, 31, 0.7)',
+                    border: '1px solid rgba(194, 155, 79, 0.22)'
+                  }}
+                >
+                  {visibleCategoryRoles.map((r) => {
+                    const isSelected = selectedRole === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRole(r.id);
+                          setError(null);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '7px',
+                          padding: '6px 8px',
+                          borderRadius: '7px',
+                          border: isSelected ? '1.5px solid #E7CF88' : '1px solid rgba(194, 155, 79, 0.22)',
+                          background: isSelected ? 'rgba(194, 155, 79, 0.24)' : 'rgba(9, 24, 48, 0.85)',
+                          color: isSelected ? '#FFFFFF' : '#E2E8F0',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          fontSize: '0.72rem',
+                          fontWeight: isSelected ? 700 : 500
+                        }}
+                      >
+                        <img
+                          src={r.img}
+                          alt={r.name}
+                          style={{
+                            width: '24px',
+                            height: '24px',
+                            borderRadius: '50%',
+                            objectFit: 'cover',
+                            border: isSelected ? '1.5px solid #E7CF88' : '1px solid rgba(255,255,255,0.2)',
+                            flexShrink: 0
+                          }}
+                        />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {r.name}
+                        </span>
+                        {isSelected && <Check size={12} style={{ marginLeft: 'auto', color: '#E7CF88', flexShrink: 0 }} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Alerts */}
+            {error && (
+              <div
+                role="alert"
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '8px',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(239, 68, 68, 0.16)',
+                  border: '1px solid #ef4444',
+                  color: '#fecaca',
+                  fontSize: '0.8rem'
+                }}
+              >
+                <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {successMsg && (
+              <div
+                role="status"
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '8px',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(16, 185, 129, 0.16)',
+                  border: '1px solid #10b981',
+                  color: '#a7f3d0',
+                  fontSize: '0.8rem'
+                }}
+              >
+                <CheckCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            {/* Form */}
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {isSignUp && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <input
+                      type="text"
+                      required
+                      placeholder="First Name *"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        background: 'rgba(6, 15, 31, 0.9)',
+                        border: '1px solid rgba(194, 155, 79, 0.35)',
+                        color: '#FFFFFF',
+                        fontSize: '0.86rem'
+                      }}
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Last Name *"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        background: 'rgba(6, 15, 31, 0.9)',
+                        border: '1px solid rgba(194, 155, 79, 0.35)',
+                        color: '#FFFFFF',
+                        fontSize: '0.86rem'
+                      }}
+                    />
+                  </div>
+                  <input
+                    type="tel"
+                    placeholder={`Phone Number (${activeCountry.dialCode}...)`}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      background: 'rgba(6, 15, 31, 0.9)',
+                      border: '1px solid rgba(194, 155, 79, 0.35)',
+                      color: '#FFFFFF',
+                      fontSize: '0.86rem'
+                    }}
+                  />
+                </>
+              )}
+
+              <div style={{ position: 'relative' }}>
+                <Mail
+                  size={15}
+                  style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#C29B4F' }}
+                />
+                <input
+                  type="email"
+                  required
+                  autoComplete="username"
+                  placeholder="Official Email Address *"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px 10px 36px',
+                    borderRadius: '8px',
+                    background: 'rgba(6, 15, 31, 0.9)',
+                    border: '1px solid rgba(194, 155, 79, 0.35)',
+                    color: '#FFFFFF',
+                    fontSize: '0.88rem'
+                  }}
+                />
+              </div>
+
+              {!isForgot && (
+                <div style={{ position: 'relative' }}>
+                  <Lock
+                    size={15}
+                    style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#C29B4F' }}
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={isSignUp ? 8 : 1}
+                    autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                    placeholder={isSignUp ? 'Create Password (min 8 characters) *' : 'Password *'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px 10px 36px',
+                      borderRadius: '8px',
+                      background: 'rgba(6, 15, 31, 0.9)',
+                      border: '1px solid rgba(194, 155, 79, 0.35)',
+                      color: '#FFFFFF',
+                      fontSize: '0.88rem'
+                    }}
+                  />
+                </div>
+              )}
+
+              {isForgot && resetRequested && (
+                <>
+                  {devResetHint && (
+                    <div style={{ fontSize: '0.75rem', padding: '8px 10px', borderRadius: '6px', background: 'rgba(194, 155, 79, 0.16)', border: '1px solid #C29B4F', color: '#E7CF88' }}>
+                      Non-production recovery code: <strong>{devResetHint}</strong>
+                    </div>
+                  )}
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter Recovery Code *"
+                    value={resetTokenInput}
+                    onChange={(e) => setResetTokenInput(e.target.value)}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      background: 'rgba(6, 15, 31, 0.9)',
+                      border: '1px solid rgba(194, 155, 79, 0.35)',
+                      color: '#FFFFFF',
+                      fontSize: '0.86rem'
+                    }}
+                  />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      placeholder="New Password *"
+                      value={newPasswordInput}
+                      onChange={(e) => setNewPasswordInput(e.target.value)}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        background: 'rgba(6, 15, 31, 0.9)',
+                        border: '1px solid rgba(194, 155, 79, 0.35)',
+                        color: '#FFFFFF',
+                        fontSize: '0.86rem'
+                      }}
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      placeholder="Confirm New Password *"
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        background: 'rgba(6, 15, 31, 0.9)',
+                        border: '1px solid rgba(194, 155, 79, 0.35)',
+                        color: '#FFFFFF',
+                        fontSize: '0.86rem'
+                      }}
+                    />
+                  </div>
+                </>
+              )}
+
+              {isSignUp && (
+                <div style={{ fontSize: '0.73rem', color: '#E7CF88', padding: '7px 10px', borderRadius: '6px', background: 'rgba(194, 155, 79, 0.12)', border: '1px solid rgba(194, 155, 79, 0.3)' }}>
+                  {selectedRole === 'ADMINISTRATOR'
+                    ? 'Institutional Administrator accounts require GBS Platform approval prior to activation.'
+                    : `Registering as ${currentRoleObj.name}. Hospital Administrator approval is required before login.`}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-gold"
+                style={{ width: '100%', padding: '12px', fontSize: '0.92rem', fontWeight: 800, marginTop: '4px' }}
+              >
+                {loading
+                  ? 'Verifying...'
+                  : isSignUp
+                    ? `Register for ${currentRoleObj.name} Role`
+                    : isForgot
+                      ? resetRequested
+                        ? 'Confirm New Password'
+                        : 'Send Password Recovery Code'
+                      : `Sign In to ${currentRoleObj.name} Workspace`}
+              </button>
+
+              {isForgot && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signin');
+                    setResetRequested(false);
+                    setError(null);
+                  }}
+                  className="btn-outline-gold"
+                  style={{ width: '100%', padding: '8px', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                >
+                  <ArrowLeft size={14} /> Back to Sign In
+                </button>
+              )}
+            </form>
+
+            {/* Interactive Role Walkthrough & AI Voice Assistant Launcher */}
+            <div style={{ marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setShowWalkthroughGuide(true)}
+                className="btn-outline-gold"
+                style={{
+                  width: '100%',
+                  padding: '9px 14px',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '7px'
+                }}
+              >
+                <Video size={14} /> Watch {currentRoleObj.name} Walkthrough &amp; AI Voice Guide
+              </button>
+            </div>
+
+            {/* Supervised Interactive Training Demo Launcher */}
+            {demoModeEnabled && !isForgot && (
+              <div
+                style={{
+                  marginTop: '4px',
+                  paddingTop: '12px',
+                  borderTop: '1px solid rgba(194, 155, 79, 0.25)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px'
+                }}
+              >
+                <div style={{ fontSize: '0.74rem', color: '#D6D3CB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>New user? Practice safely with the live-parity Training Demo:</span>
+                  <span style={{ color: '#E7CF88', fontWeight: 700 }}>10 Entries Trial</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleStartSupervisedDemo}
+                  className="btn-outline-gold"
+                  style={{
+                    width: '100%',
+                    padding: '10px 14px',
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '7px'
+                  }}
+                >
+                  <Zap size={15} /> Launch Supervised Demo as {currentRoleObj.name}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* Clean Footer */}
+      <footer
+        style={{
+          position: 'relative',
+          zIndex: 4,
+          padding: '12px 20px',
+          textAlign: 'center',
+          fontSize: '0.74rem',
+          color: '#BAA479',
+          background: 'rgba(9, 24, 48, 0.92)',
+          borderTop: '1px solid rgba(194, 155, 79, 0.25)'
+        }}
+      >
+        © 2026 GBS Hospital Management System • {activeLanguage.nativeName} • Real-Life Production &amp; Supervised Training Platform
+      </footer>
+      {/* Interactive Role Presentational Walkthrough & AI Voice Assistant */}
+      <RolePresentationVoiceAssistant
+        isOpen={showWalkthroughGuide}
+        onClose={() => setShowWalkthroughGuide(false)}
+        currentRole={selectedRole}
+        isDeveloperAuthenticated={false}
+        facilityBranding={facilityBranding}
+        isDemoSession={demoModeEnabled}
+      />
+    </div>
+  );
+}
