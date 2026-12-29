@@ -525,35 +525,24 @@ async function evaluateWorkingSystemReadiness() {
         }
     };
 
-    const [
-        connHealth,
-        poolTel,
-        registry,
-        rollbackInfo,
-        userCount,
-        roleRows,
-        sessionCount,
-        patientCount,
-        folderCount,
-        encounterCount,
-        prescriptionCount,
-        labCount,
-        radCount,
-        invoiceCount,
-        meetingCount,
-        notificationCount,
-        recentAudits
-    ] = await Promise.all([
+    // Batch queries into lightweight waves (<=6 concurrent queries) to avoid saturating small CI/Render pools
+    const [connHealth, poolTel, registry, rollbackInfo] = await Promise.all([
         evaluateConnectionHealth().catch(() => null),
         collectPoolAndStorageTelemetry().catch(() => null),
         getDeploymentRegistry().catch(() => null),
-        getRollbackReadiness().catch(() => null),
+        getRollbackReadiness().catch(() => null)
+    ]);
+
+    const [userCount, roleRows, sessionCount, patientCount, folderCount, encounterCount] = await Promise.all([
         prisma.user.count({ where: { active: true } }).catch(() => -1),
         prisma.role.findMany({ select: { name: true } }).catch(() => []),
         prisma.session.count().catch(() => -1),
         prisma.patient.count().catch(() => -1),
         prisma.medicalFolder.count().catch(() => -1),
-        prisma.patientEncounter.count().catch(() => -1),
+        prisma.patientEncounter.count().catch(() => -1)
+    ]);
+
+    const [prescriptionCount, labCount, radCount, invoiceCount, meetingCount, notificationCount, recentAudits] = await Promise.all([
         prisma.patientPrescription.count().catch(() => -1),
         prisma.laboratoryRequest.count().catch(() => -1),
         prisma.radiologyOrder.count().catch(() => -1),
@@ -663,8 +652,14 @@ async function evaluateWorkingSystemReadiness() {
         {
             phase: 11,
             name: "Testing, Performance & Reliability",
-            verified: Boolean(backendSuiteCount >= 44 && poolTel && (poolTel.pool?.poolUtilizationPct ?? 0) < 95),
-            evidence: `${backendSuiteCount} Backend Jest suites + Frontend unit/smoke tests; Pool utilization=${poolTel?.pool?.poolUtilizationPct ?? 0}%, CacheHit=${poolTel?.performance?.cacheHitRatioPct ?? "n/a"}%.`
+            verified: Boolean(
+                backendSuiteCount >= 44 &&
+                poolTel &&
+                poolTel.pool &&
+                (poolTel.pool.serverUtilizationPct ?? 0) < 95 &&
+                (poolTel.pool.waitingLockRequests ?? 0) === 0
+            ),
+            evidence: `${backendSuiteCount} Backend Jest suites + Frontend unit/smoke tests; ServerConnUtil=${poolTel?.pool?.serverUtilizationPct ?? 0}%, PoolUtil=${poolTel?.pool?.poolUtilizationPct ?? 0}%, ActiveConns=${poolTel?.pool?.activeConnections ?? 0}, LockWaits=${poolTel?.pool?.waitingLockRequests ?? 0}, CacheHit=${poolTel?.performance?.cacheHitRatioPct ?? "n/a"}%.`
         },
         {
             phase: 12,

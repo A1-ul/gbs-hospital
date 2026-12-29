@@ -148,6 +148,7 @@ describe("Phase 45: File 9 — 12-Phase Working System & Cross-Module End-to-End
         expect(res.body.success).toBe(true);
         const audit = res.body.data;
         expect(audit.totalPhases).toBe(12);
+        expect(audit.phases.filter((p) => !p.verified)).toEqual([]);
         expect(audit.verifiedCount).toBe(12);
         expect(audit.readinessPercent).toBe(100);
         expect(audit.classification).toBe("PRODUCTION_READY_WORKING_SYSTEM");
