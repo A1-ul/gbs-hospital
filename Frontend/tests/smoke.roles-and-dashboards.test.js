@@ -700,3 +700,29 @@ test('30. Folder 3 Complete Attendance Engine: Post-Login Gate, Bypass Alert, Mi
   const dutyEnginePath = path.resolve(SRC_DIR, '..', '..', 'enterprise-framework', 'gbs-attendance-security', 'duty-schedule.engine.js');
   assert.ok(fs.existsSync(dutyEnginePath), 'Shared CommonJS duty-schedule.engine.js must exist in enterprise-framework');
 });
+
+test('31. Folder 4 Enterprise Data Migration Centre: Tenant Admin + Developer Access, Document Scanner, 16 Stages, Reconciliation, Cutover & Certificate', () => {
+  const appSrc = fs.readFileSync(path.join(SRC_DIR, 'App.jsx'), 'utf8');
+  assert.ok(
+    appSrc.includes('isMigrationAdminAuthorized') && appSrc.includes("activeModule === 'MIGRATION'"),
+    'App.jsx must grant BOTH Developer and Institutional Administrators/Directors access to MIGRATION'
+  );
+
+  const execBiSrc = fs.readFileSync(path.join(SRC_DIR, 'modules', 'executive', 'ExecutiveAdminBiView.jsx'), 'utf8');
+  assert.ok(execBiSrc.includes('GBS Data Migration Centre') && execBiSrc.includes('onOpenMigration'), 'ExecutiveAdminBiView must expose GBS Data Migration Centre launcher for Tenant Admins');
+
+  const migViewSrc = fs.readFileSync(path.join(SRC_DIR, 'modules', 'migration', 'MigrationView.jsx'), 'utf8');
+  assert.ok(migViewSrc.includes('Document Scanner & OCR Extractor') && migViewSrc.includes('Scan Using Camera'), 'MigrationView must include Document Scanner & OCR Extractor');
+  assert.ok(migViewSrc.includes('7-Category Source Data Assessment') && migViewSrc.includes('Isolated Test Migration'), 'MigrationView must expose 7-category Source Profiling and Isolated Test Migration');
+  assert.ok(migViewSrc.includes('Financial Reconciliation') && migViewSrc.includes('Institutional Cutover') && migViewSrc.includes('Completion Certificate'), 'MigrationView must expose Reconciliation, Cutover & Completion Certificate');
+
+  const apiSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'api.service.js'), 'utf8');
+  const routesSrc = fs.readFileSync(path.resolve(SRC_DIR, '..', '..', 'Backend', 'src', 'modules', 'migration', 'routes', 'migration.routes.js'), 'utf8');
+  for (const seg of ['/products', '/scan-document', '/profile', '/role-mapping', '/integrity-check', '/test-migration', '/backup-checkpoint', '/resume', '/reconcile', '/cutover', '/issues', '/certificate']) {
+    assert.ok(routesSrc.includes(seg), `Backend migration.routes.js must define ${seg}`);
+    assert.ok(apiSrc.includes(seg), `Frontend api.service.js must call /migration${seg}`);
+  }
+
+  const centreIndex = path.resolve(SRC_DIR, '..', '..', 'enterprise-framework', 'gbs-migration-centre', 'index.js');
+  assert.ok(fs.existsSync(centreIndex), 'Shared CommonJS enterprise-framework/gbs-migration-centre/index.js must exist');
+});

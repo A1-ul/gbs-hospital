@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.service';
 import { useLocale } from '../../context/LocaleContext';
 import FacialRecognitionModal from '../../components/FacialRecognitionModal';
-import { Building2, Users, Bed, DollarSign, Shield, RefreshCw, CheckCircle, Activity, ScanFace, Eye, FileText, Download, Search, ChevronDown, ChevronUp } from 'lucide-react';
+import { Building2, Users, Bed, DollarSign, Shield, RefreshCw, CheckCircle, Activity, ScanFace, Eye, FileText, Download, Search, ChevronDown, ChevronUp, Database } from 'lucide-react';
 
-export default function ExecutiveAdminBiView({ currentRole, onNavigateDetail }) {
+export default function ExecutiveAdminBiView({ currentRole, onNavigateDetail, onOpenMigration }) {
   const { t, formatCurrency, activeLanguage, activeCountry } = useLocale();
   const openDetail = (payload) => {
     const fn = onNavigateDetail || (typeof window !== 'undefined' ? window.gbsNavigateDetail : null);
@@ -164,6 +164,11 @@ export default function ExecutiveAdminBiView({ currentRole, onNavigateDetail }) 
             </div>
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {typeof onOpenMigration === 'function' && (
+              <button type="button" onClick={onOpenMigration} className="btn-gold" style={{ fontSize: '0.78rem' }}>
+                <Database size={14} /> GBS Data Migration Centre
+              </button>
+            )}
             <button type="button" onClick={() => setFaceModalOpen(true)} className="btn-gold" style={{ fontSize: '0.78rem' }}>
               <ScanFace size={14} /> 4-Step Facial Security
             </button>

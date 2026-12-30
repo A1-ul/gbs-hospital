@@ -1495,6 +1495,64 @@ export const api = {
     }),
   getMigrationVerificationReport: (jobId, format = 'json') =>
     request(`/migration/jobs/${encodeURIComponent(jobId)}/report?format=${encodeURIComponent(format)}`),
+  getMigrationProducts: () => requestEnvelope('/migration/products'),
+  scanMigrationDocument: (payload) =>
+    requestEnvelope('/migration/scan-document', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  profileMigrationJob: (jobId) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/profile`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  mapMigrationRoles: (jobId, payload = {}) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/role-mapping`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  checkMigrationIntegrity: (jobId) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/integrity-check`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  runMigrationTestSandbox: (jobId, payload = {}) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/test-migration`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createMigrationBackupCheckpoint: (jobId, payload = {}) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/backup-checkpoint`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  resumeMigrationJob: (jobId, payload = {}) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/resume`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  reconcileMigrationJob: (jobId) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/reconcile`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  cutoverMigrationJob: (jobId, payload = {}) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/cutover`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  logMigrationIssue: (jobId, payload) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/issues`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  resolveMigrationIssue: (jobId, issueId, payload) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/issues/${encodeURIComponent(issueId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  getMigrationCertificate: (jobId) =>
+    requestEnvelope(`/migration/jobs/${encodeURIComponent(jobId)}/certificate`),
 
   // Multi-Gateway Hospital Payments, Bank Deposits, Receipts, Reports & GBS Developer Subscriptions
   getPaymentProviders: () =>

@@ -10,9 +10,14 @@ LOCATION: src/modules/migration/helpers/migration-parsers.js
 */
 
 const zlib = require("zlib");
+const path = require("path");
+const {
+    HOSPITAL_TARGET_ENTITIES,
+    extractStructuredDocumentData
+} = require(path.resolve(__dirname, "../../../../../enterprise-framework/gbs-migration-centre"));
 
 /**
- * Supported Data Sources per Master Blueprint
+ * Supported Data Sources per Master Blueprint & Folder 4 (Data Migration Engine)
  */
 const SUPPORTED_SOURCES = [
     { code: "EXCEL", name: "Microsoft Excel (.xlsx, .xls)", icon: "file-spreadsheet" },
@@ -24,70 +29,14 @@ const SUPPORTED_SOURCES = [
     { code: "SQL_SERVER", name: "Microsoft SQL Server", icon: "server" },
     { code: "FIREBASE", name: "Google Firebase / Firestore Export", icon: "flame" },
     { code: "REST_API", name: "Legacy Hospital REST API Connector", icon: "globe" },
+    { code: "SCANNED_DOCUMENT", name: "Scanned Documents / OCR / PDF Forms", icon: "file-scan" },
     { code: "GBS_LEGACY", name: "Legacy GBS Hospital System V1", icon: "archive" }
 ];
 
 /**
- * Supported Target Entities and their destination schema specifications
+ * Supported Target Entities sourced from shared GBS Hospital Migration Adapter
  */
-const TARGET_ENTITIES = {
-    PATIENTS: {
-        label: "Patients (Master Patient Index)",
-        table: "Patient",
-        requiredFields: ["firstName", "lastName", "gender", "dateOfBirth"],
-        fields: [
-            { key: "firstName", label: "First Name", type: "string", required: true },
-            { key: "lastName", label: "Last Name", type: "string", required: true },
-            { key: "gender", label: "Gender (MALE/FEMALE/OTHER)", type: "string", required: true },
-            { key: "dateOfBirth", label: "Date of Birth (YYYY-MM-DD)", type: "date", required: true },
-            { key: "phone", label: "Phone Number", type: "string", required: false },
-            { key: "nationalId", label: "National ID / Ghana Card", type: "string", required: false },
-            { key: "nhisNumber", label: "NHIS Number", type: "string", required: false },
-            { key: "address", label: "Residential Address", type: "string", required: false },
-            { key: "bloodGroup", label: "Blood Group", type: "string", required: false }
-        ]
-    },
-    INVENTORY_ITEMS: {
-        label: "Pharmacy & Medical Supplies Inventory",
-        table: "PharmacyItem",
-        requiredFields: ["name", "category", "unitPrice"],
-        fields: [
-            { key: "name", label: "Item Name / Generic Name", type: "string", required: true },
-            { key: "category", label: "Category", type: "string", required: true },
-            { key: "unitPrice", label: "Unit Dispensing Price (GHS)", type: "number", required: true },
-            { key: "dosageForm", label: "Dosage Form (TABLET/SYRUP/INJECTION)", type: "string", required: false },
-            { key: "strength", label: "Strength (e.g. 500mg)", type: "string", required: false },
-            { key: "reorderLevel", label: "Reorder Minimum Threshold", type: "number", required: false },
-            { key: "currentStock", label: "Initial Quantity on Hand", type: "number", required: false }
-        ]
-    },
-    BILLING_TARIFFS: {
-        label: "Billing & Diagnostic Tariffs (G-DRG / Cash)",
-        table: "BillingTariffItem",
-        requiredFields: ["code", "name", "standardCashPrice"],
-        fields: [
-            { key: "code", label: "Tariff Service Code", type: "string", required: true },
-            { key: "name", label: "Tariff Description", type: "string", required: true },
-            { key: "category", label: "Category (CONSULTATION/LAB/RAD/SURG)", type: "string", required: false },
-            { key: "standardCashPrice", label: "Standard Cash Tariff (GHS)", type: "number", required: true },
-            { key: "nhisPrice", label: "NHIS Tariff (GHS)", type: "number", required: false },
-            { key: "nhisCovered", label: "NHIS Covered (true/false)", type: "boolean", required: false }
-        ]
-    },
-    STAFF_RECORDS: {
-        label: "Clinical & Hospital Staff Cadres",
-        table: "HospitalStaff",
-        requiredFields: ["firstName", "lastName", "role"],
-        fields: [
-            { key: "firstName", label: "First Name", type: "string", required: true },
-            { key: "lastName", label: "Last Name", type: "string", required: true },
-            { key: "role", label: "Operational Role", type: "string", required: true },
-            { key: "email", label: "Official Email", type: "string", required: false },
-            { key: "licenseNumber", label: "Council License PIN", type: "string", required: false },
-            { key: "department", label: "Department", type: "string", required: false }
-        ]
-    }
-};
+const TARGET_ENTITIES = HOSPITAL_TARGET_ENTITIES;
 
 /**
  * Robust CSV parser handling quotes, commas, escapes, and line breaks
@@ -595,6 +544,21 @@ function parseMigrationInput(sourceType, rawData, fileName = "") {
     const ext = String(fileName || "").trim().toLowerCase();
 
     if (
+        normalizedSource === "SCANNED_DOCUMENT" ||
+        ext.endsWith(".pdf") ||
+        (typeof rawData === "string" && (rawData.startsWith("data:application/pdf") || rawData.startsWith("data:image/")))
+    ) {
+        const scanResult = typeof rawData === "string" && rawData.startsWith("data:")
+            ? extractStructuredDocumentData({ fileDataUrl: rawData, fileName })
+            : extractStructuredDocumentData({ documentText: typeof rawData === "string" ? rawData : "", fileName });
+        return {
+            records: scanResult.records || [],
+            detectedFormat: scanResult.detectedFormat || "SCANNED_DOCUMENT",
+            scanMetadata: scanResult
+        };
+    }
+
+    if (
         normalizedSource === "EXCEL" ||
         ext.endsWith(".xlsx") ||
         ext.endsWith(".xls") ||
@@ -692,6 +656,33 @@ function validateEntityRecord(mappedData, targetEntity) {
             const p = parseFloat(mappedData.standardCashPrice);
             if (isNaN(p) || p < 0) {
                 errors.push("standardCashPrice must be a positive number.");
+            }
+        }
+    } else if (targetEntity === "CLINICAL_ENCOUNTERS") {
+        if (mappedData.visitDate) {
+            const d = new Date(mappedData.visitDate);
+            if (isNaN(d.getTime())) {
+                errors.push("Invalid date format for 'visitDate'. Expected YYYY-MM-DD.");
+            }
+        }
+    } else if (targetEntity === "FINANCIAL_RECORDS") {
+        if (mappedData.grossAmount !== undefined && mappedData.grossAmount !== null) {
+            const g = parseFloat(mappedData.grossAmount);
+            if (isNaN(g) || g < 0) {
+                errors.push("grossAmount must be a non-negative number.");
+            }
+        }
+        if (mappedData.paidAmount !== undefined && mappedData.paidAmount !== null && String(mappedData.paidAmount).trim() !== "") {
+            const paid = parseFloat(mappedData.paidAmount);
+            if (isNaN(paid) || paid < 0) {
+                errors.push("paidAmount must be a non-negative number.");
+            }
+        }
+    } else if (targetEntity === "CLINICAL_HISTORIES") {
+        if (mappedData.recordDate) {
+            const d = new Date(mappedData.recordDate);
+            if (isNaN(d.getTime())) {
+                errors.push("Invalid date format for 'recordDate'. Expected YYYY-MM-DD.");
             }
         }
     }

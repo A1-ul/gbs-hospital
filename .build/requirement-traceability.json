@@ -1359,8 +1359,35 @@
         "Frontend/tests/attendance.security.test.js",
         "Frontend/tests/smoke.roles-and-dashboards.test.js"
       ]
+    },
+    {
+      "id": "REQ-F4-MIGRATION-CENTRE-001",
+      "blueprintSection": "Folder 4 Pages 1-36 — Enterprise Data Migration Centre, Format-Aware Document Scanner, 7-Category Profiler, Role & Integrity Mapping, Sandbox Test, Backup Checkpoint, Financial Reconciliation, Cutover & 18-Item Certificate",
+      "feature": "Shared reusable CommonJS enterprise-framework/gbs-migration-centre (Hospital Adapter with 8 entities incl. Clinical Encounters, Financial Bills/Payments, Clinical Histories, Archived Documents; Document Scanner/OCR Extractor; 7-category Source Profiler; Least-privilege Role Mapper; Referential Integrity & Orphan Blocking; Isolated Test Migration Sandbox; Verified SHA-256 Backup Checkpoint; Idempotent Safe Resume; Financial & Count Reconciliation; Phased Cutover Acceptance; Post-Migration Issue Tracker; Signed 18-Item Completion Certificate; and Tenant Admin + Developer UI Access)",
+      "phase": "FOLDER_4_PHASE_4_4",
+      "implementationStatus": "COMPLETE",
+      "status": "Verified",
+      "files": [
+        "Backend/prisma/schema.prisma",
+        "enterprise-framework/gbs-migration-centre/index.js",
+        "enterprise-framework/gbs-migration-centre/product-adapters.engine.js",
+        "enterprise-framework/gbs-migration-centre/document-scanner.engine.js",
+        "enterprise-framework/gbs-migration-centre/profiler-and-transformer.engine.js",
+        "enterprise-framework/gbs-migration-centre/lifecycle-governance.engine.js",
+        "Backend/src/modules/migration/helpers/migration-parsers.js",
+        "Backend/src/modules/migration/services/migration.service.js",
+        "Backend/src/modules/migration/controllers/migration.controller.js",
+        "Backend/src/modules/migration/routes/migration.routes.js",
+        "Frontend/src/App.jsx",
+        "Frontend/src/modules/executive/ExecutiveAdminBiView.jsx",
+        "Frontend/src/modules/migration/MigrationView.jsx",
+        "Frontend/src/services/api.service.js",
+        "Frontend/src/i18n/phraseCatalog.js",
+        "Backend/tests/phase55.folder4_enterprise_data_migration_centre.test.js",
+        "Frontend/tests/smoke.roles-and-dashboards.test.js"
+      ]
     }
   ],
-  "lastUpdated": "2026-12-30T01:17:00.000Z",
-  "trackedEntriesCount": 90
+  "lastUpdated": "2026-12-30T21:48:30.000Z",
+  "trackedEntriesCount": 91
 }

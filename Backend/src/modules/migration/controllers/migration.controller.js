@@ -41,7 +41,20 @@ async function getTelemetry(req, res, next) {
 
 async function initializeJob(req, res, next) {
     try {
-        const { targetEntity, sourceType, fileName, rawData, fileSizeBytes } = req.body;
+        const {
+            targetEntity,
+            sourceType,
+            fileName,
+            rawData,
+            fileSizeBytes,
+            institutionName,
+            institutionType,
+            gbsProduct,
+            legacySystemName,
+            sourceDatabaseType,
+            authorizedRepName,
+            recordCategory
+        } = req.body;
         const initiatedBy = req.user ? `${req.user.firstName || ""} ${req.user.lastName || ""} (${req.user.email || ""})`.trim() : "SYSTEM_ADMIN";
 
         const result = await migrationService.initializeMigrationJob({
@@ -50,7 +63,15 @@ async function initializeJob(req, res, next) {
             fileName,
             initiatedBy,
             rawData,
-            fileSizeBytes
+            fileSizeBytes,
+            hospitalId: req.body?.hospitalId || req.user?.hospitalId,
+            institutionName,
+            institutionType,
+            gbsProduct,
+            legacySystemName,
+            sourceDatabaseType,
+            authorizedRepName,
+            recordCategory
         });
 
         res.status(201).json({
@@ -63,18 +84,54 @@ async function initializeJob(req, res, next) {
     }
 }
 
+async function scanDocument(req, res, next) {
+    try {
+        const data = await migrationService.scanAndExtractDocument(
+            {
+                ...(req.body || {}),
+                hospitalId: req.body?.hospitalId || req.user?.hospitalId
+            },
+            req.user
+        );
+        res.status(200).json({
+            success: true,
+            data
+        });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function profileJob(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.profileMigrationJob(
+            jobId,
+            req.query?.hospitalId || req.body?.hospitalId || undefined
+        );
+        res.status(200).json({
+            success: true,
+            data
+        });
+    } catch (err) {
+        next(err);
+    }
+}
+
 async function applyMapping(req, res, next) {
     try {
         const jobId = req.params.jobId || req.body.jobId;
-        const { columnMappings, saveAsTemplate, templateName } = req.body;
+        const { columnMappings, transformationRules, saveAsTemplate, templateName } = req.body;
         const userId = req.user ? req.user.email : "SYSTEM_ADMIN";
 
         const result = await migrationService.applyMappingAndValidate({
             jobId,
             columnMappings,
+            transformationRules,
             saveAsTemplate,
             templateName,
-            userId
+            userId,
+            hospitalId: req.body?.hospitalId || undefined
         });
 
         res.status(200).json({
@@ -376,13 +433,173 @@ async function downloadVerificationReport(req, res, next) {
     }
 }
 
+async function mapRoles(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.mapInstitutionalRoles(
+            jobId,
+            req.body || {},
+            req.user,
+            req.body?.hospitalId || undefined
+        );
+        res.status(200).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function checkIntegrity(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.validateReferentialIntegrity(
+            jobId,
+            req.user,
+            req.body?.hospitalId || req.query?.hospitalId || undefined
+        );
+        res.status(200).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function runTestMigration(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.executeIsolatedTestMigration(
+            jobId,
+            req.body || {},
+            req.user,
+            req.body?.hospitalId || undefined
+        );
+        res.status(200).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function createBackupCheckpoint(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.createVerifiedBackupCheckpoint(
+            jobId,
+            req.body || {},
+            req.user,
+            req.body?.hospitalId || undefined
+        );
+        res.status(201).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function resumeJob(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.resumeInterruptedMigration(
+            jobId,
+            req.body || {},
+            req.user,
+            req.body?.hospitalId || undefined
+        );
+        res.status(200).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function reconcileJob(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.reconcileMigrationJob(
+            jobId,
+            req.body || {},
+            req.user,
+            req.body?.hospitalId || undefined
+        );
+        res.status(200).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function cutoverJob(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.executePhasedCutover(
+            jobId,
+            req.body || {},
+            req.user,
+            req.body?.hospitalId || undefined
+        );
+        res.status(200).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function addIssue(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.logMigrationIssue(
+            jobId,
+            req.body || {},
+            req.user,
+            req.body?.hospitalId || undefined
+        );
+        res.status(201).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function updateIssue(req, res, next) {
+    try {
+        const { jobId, issueId } = req.params;
+        const data = await migrationService.resolveMigrationIssue(
+            jobId,
+            issueId,
+            req.body || {},
+            req.user,
+            req.body?.hospitalId || undefined
+        );
+        res.status(200).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function getCertificate(req, res, next) {
+    try {
+        const { jobId } = req.params;
+        const data = await migrationService.generateCompletionCertificate(
+            jobId,
+            req.query?.hospitalId || undefined
+        );
+        res.status(200).json({ success: true, data });
+    } catch (err) {
+        next(err);
+    }
+}
+
 module.exports = {
     getCatalogs,
     getTelemetry,
+    scanDocument,
+    profileJob,
     initializeJob,
     applyMapping,
+    mapRoles,
+    checkIntegrity,
+    runTestMigration,
+    createBackupCheckpoint,
     approveJob,
     executeImport,
+    resumeJob,
+    reconcileJob,
+    cutoverJob,
+    addIssue,
+    updateIssue,
+    getCertificate,
     rollbackJob,
     getJobs,
     getJobById,

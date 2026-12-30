@@ -354,6 +354,10 @@ export default function App() {
     currentUser.role === 'DEVELOPER' &&
     isDeveloperMfaVerified
   );
+  const isMigrationAdminAuthorized = Boolean(
+    isDeveloperAuthenticated ||
+    (currentUser && ['ADMINISTRATOR', 'HOSPITAL_DIRECTOR'].includes(String(currentUser.role || '').toUpperCase()))
+  );
 
   const loadGlobalOverview = async () => {
     try {
@@ -1903,9 +1907,31 @@ export default function App() {
             {activeModule === 'RADIOLOGY' && <RadiologyPacsView onNavigateDetail={openDetailPage} />}
             {activeModule === 'BILLING' && <BillingPaymentsView onNavigateDetail={openDetailPage} />}
             {activeModule === 'PATIENT_PORTAL' && <PatientPortalView onNavigateDetail={openDetailPage} />}
-            {activeModule === 'EXECUTIVE_BI' && <ExecutiveAdminBiView currentRole={currentRole} onNavigateDetail={openDetailPage} />}
+            {activeModule === 'EXECUTIVE_BI' && (
+              <ExecutiveAdminBiView
+                currentRole={currentRole}
+                onNavigateDetail={openDetailPage}
+                onOpenMigration={() => setActiveModule('MIGRATION')}
+              />
+            )}
             {activeModule === 'OPERATIONS_HUB' && <OperationsSuiteView onNavigateDetail={openDetailPage} onOpenLiveMediaRoom={(sess) => setActiveMediaSession(sess)} />}
-            {(activeModule === 'DEVELOPER_NOC' || activeModule === 'MIGRATION' || activeModule === 'DEVELOPER_PORTAL') && (
+            {activeModule === 'MIGRATION' && (
+              isMigrationAdminAuthorized ? (
+                <MigrationView onNavigateDetail={openDetailPage} currentUser={currentUser} facilityBranding={facilityBranding} />
+              ) : (
+                <div className="glass-panel" style={{ padding: '32px', textAlign: 'center', border: '1px solid #ef4444' }}>
+                  <Shield size={36} style={{ color: '#ef4444', marginBottom: '12px' }} />
+                  <h3 style={{ color: '#fff', marginBottom: '8px' }}>Restricted Area</h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', marginBottom: '16px' }}>
+                    Institutional Data Migration requires Hospital Administrator, Hospital Director, or Developer authorization.
+                  </p>
+                  <button type="button" onClick={() => setActiveModule('OVERVIEW')} className="btn-gold">
+                    Return to Hospital Home
+                  </button>
+                </div>
+              )
+            )}
+            {(activeModule === 'DEVELOPER_NOC' || activeModule === 'DEVELOPER_PORTAL') && (
               isDeveloperAuthenticated ? (
                 <DeveloperControlCenterView onNavigateDetail={openDetailPage} />
               ) : (

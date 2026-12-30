@@ -3500,37 +3500,62 @@ model NhisMemberPolicy {
  */
 
 model MigrationJob {
-  id                    String                @id @default(uuid())
-  jobCode               String                @unique // e.g. MIG-2026-000001
-  targetEntity          String                // PATIENTS, INVENTORY_ITEMS, STAFF_RECORDS, BILLING_TARIFFS, CLINICAL_ENCOUNTERS
-  sourceType            String                // EXCEL, CSV, JSON, GOOGLE_SHEETS, POSTGRESQL, MYSQL, SQL_SERVER, FIREBASE, REST_API
-  fileName              String?
-  fileSizeBytes         Int?
-  fileHash              String?
-  status                String                @default("UPLOADED") // UPLOADED, VALIDATED, MAPPED, PREVIEW_READY, APPROVED, PROCESSING, COMPLETED, FAILED, ROLLED_BACK
-  totalRecords          Int                   @default(0)
-  validRecords          Int                   @default(0)
-  duplicateRecords      Int                   @default(0)
-  invalidRecords        Int                   @default(0)
-  importedRecords       Int                   @default(0)
-  failedRecords         Int                   @default(0)
-  mappingConfig         String?               @db.Text // JSON of sourceColumn -> targetProperty
-  validationErrors      String?               @db.Text // JSON of validation errors
-  previewData           String?               @db.Text // JSON sample of first 5-10 records
-  rollbackLog           String?               @db.Text // JSON array of created IDs for rollback
-  initiatedBy           String
-  approvedBy            String?
-  startedAt             DateTime?
-  completedAt           DateTime?
-  rollbackAt            DateTime?
+  id                       String                @id @default(uuid())
+  jobCode                  String                @unique // e.g. MIG-2026-000001
+  hospitalId               String?
+  tenantId                 String?
+  institutionName          String?
+  institutionType          String?               @default("HOSPITAL")
+  gbsProduct               String                @default("GBS_HOSPITAL")
+  legacySystemName         String?
+  sourceDatabaseType       String?
+  authorizedRepName        String?
+  recordCategory           String                @default("ACTIVE_OPERATIONAL") // ACTIVE_OPERATIONAL, HISTORICAL_RECORD, ARCHIVED_DOCUMENT
+  targetEntity             String                // PATIENTS, INVENTORY_ITEMS, STAFF_RECORDS, BILLING_TARIFFS, CLINICAL_ENCOUNTERS, FINANCIAL_RECORDS, CLINICAL_HISTORIES, ARCHIVED_DOCUMENTS
+  sourceType               String                // EXCEL, CSV, JSON, GOOGLE_SHEETS, POSTGRESQL, MYSQL, SQL_SERVER, FIREBASE, REST_API, SCANNED_DOCUMENT
+  fileName                 String?
+  fileSizeBytes            Int?
+  fileHash                 String?
+  status                   String                @default("UPLOADED") // UPLOADED, VALIDATED, MAPPED, PREVIEW_READY, APPROVED, PROCESSING, COMPLETED, FAILED, ROLLED_BACK
+  lifecycleStage           String                @default("DATA_EXTRACTION") // 16 canonical stages: DRAFT .. ROLLED_BACK
+  totalRecords             Int                   @default(0)
+  validRecords             Int                   @default(0)
+  duplicateRecords         Int                   @default(0)
+  invalidRecords           Int                   @default(0)
+  importedRecords          Int                   @default(0)
+  failedRecords            Int                   @default(0)
+  mappingConfig            String?               @db.Text // JSON of sourceColumn -> targetProperty
+  validationErrors         String?               @db.Text // JSON of validation errors
+  previewData              String?               @db.Text // JSON sample of first 5-10 records
+  rollbackLog              String?               @db.Text // JSON array of created IDs for rollback
+  sourceArchiveJson        String?               @db.Text // Immutable source metadata, SHA-256 checksum & raw backup reference
+  profilingReportJson      String?               @db.Text // 7-category source data profiling assessment
+  transformationRulesJson  String?               @db.Text // Date/currency/casing normalization rules & audit log
+  roleMappingJson          String?               @db.Text // Least-privilege institutional role-to-GBS mapping
+  integrityReportJson      String?               @db.Text // Parent/child FK & orphan check report
+  testMigrationJson        String?               @db.Text // Isolated dry-run sandbox test results
+  backupSnapshotJson       String?               @db.Text // Verified pre-migration backup snapshot metadata
+  reconciliationReportJson String?               @db.Text // Source vs destination counts & financial totals reconciliation
+  cutoverStateJson         String?               @db.Text // Phased delta sync, freeze & cutover sign-off state
+  migrationIssuesJson      String?               @db.Text // Post-migration issue tracker array
+  initiatedBy              String
+  approvedBy               String?
+  acceptedBy               String?
+  acceptedAt               DateTime?
+  startedAt                DateTime?
+  completedAt              DateTime?
+  rollbackAt               DateTime?
 
-  records               MigrationRecordItem[]
+  records                  MigrationRecordItem[]
 
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
 
   @@index([jobCode])
+  @@index([hospitalId])
+  @@index([tenantId])
   @@index([status])
+  @@index([lifecycleStage])
   @@index([targetEntity])
 }
 
@@ -3538,17 +3563,26 @@ model MigrationRecordItem {
   id                    String                @id @default(uuid())
   jobId                 String
   job                   MigrationJob          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  hospitalId            String?
   rowNumber             Int
+  legacySourceId        String?               // Preserved original identifier from legacy system
+  recordCategory        String                @default("ACTIVE_OPERATIONAL")
+  qualityClassification String?               // VALID, INCOMPLETE, DUPLICATED, INCONSISTENT, INVALID, UNRECOGNIZED, REQUIRES_CLARIFICATION
+  idempotencyKey        String?               // Deterministic hash preventing duplicate imports across retries
+  parentReferenceKey    String?               // Linked Patient MRN / Legacy ID / Bill ID for relationship validation
+  transformationLog     String?               @db.Text // JSON audit of field-level normalization
   sourceData            String                @db.Text
   mappedData            String?               @db.Text
-  status                String                @default("PENDING") // PENDING, VALID, DUPLICATE, INVALID, IMPORTED, ROLLED_BACK
+  status                String                @default("PENDING") // PENDING, VALID, DUPLICATE, INVALID, IMPORTED, FAILED, ROLLED_BACK
   destinationId         String?               // ID of created entity
   errorMessage          String?
 
   createdAt             DateTime              @default(now())
 
   @@index([jobId])
+  @@index([hospitalId])
   @@index([status])
+  @@index([idempotencyKey])
 }
 
 model MigrationTemplate {
