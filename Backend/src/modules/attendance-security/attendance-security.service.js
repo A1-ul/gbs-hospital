@@ -33,7 +33,18 @@ const {
     analyzeLocationIntegrity,
     generateOpaqueCaptureToken,
     hashCaptureToken,
-    validateAndHashCameraProof
+    validateAndHashCameraProof,
+    CANONICAL_ATTENDANCE_STATUSES,
+    CANONICAL_STATUS_SET,
+    OUTSIDE_WORKPLACE_EXACT_MESSAGE,
+    parseHHMM,
+    isValidHHMM,
+    evaluateClockInPunctuality,
+    evaluateClockOutReminder,
+    isMissedClockOutPastGrace,
+    computeDutyDuration,
+    computeDutyDurationFromHHMM,
+    createEmptyStatusCounts
 } = attendanceEngine;
 
 const VALID_ACTIONS = new Set(["CLOCK_IN", "CLOCK_OUT"]);
@@ -59,14 +70,84 @@ function formatTimeHHMM(date = new Date()) {
 
 async function resolveScopeHospital(explicitHospitalId) {
     const hospitalId = await ensureDefaultHospitalId(explicitHospitalId);
-    const tenant = await prisma.tenant.findFirst({
-        where: { hospitalId },
-        select: { id: true, tenantId: true }
-    });
+    const [tenant, hospital] = await Promise.all([
+        prisma.tenant.findFirst({
+            where: { hospitalId },
+            select: { id: true, tenantId: true, name: true }
+        }),
+        prisma.hospital.findUnique({
+            where: { id: hospitalId },
+            select: { id: true, name: true, code: true }
+        })
+    ]);
     return {
         hospitalId,
+        hospitalName: hospital?.name || tenant?.name || "GBS Hospital Institution",
         tenantId: tenant ? tenant.id : null
     };
+}
+
+async function notifyAttendanceAdmins({
+    tenantId = null,
+    eventType,
+    title,
+    message,
+    severity = "WARNING",
+    affectedRecord = null,
+    metadata = null
+}) {
+    const adminRoles = ["ADMINISTRATOR", "HR_MANAGER", "HOSPITAL_DIRECTOR"];
+    try {
+        await prisma.systemNotification.createMany({
+            data: adminRoles.map((recipientRole) => ({
+                eventType,
+                recipientRole,
+                tenantId,
+                title,
+                message,
+                severity,
+                channel: "IN_APP",
+                deliveryStatus: "DELIVERED",
+                actionUrl: "/module/HR",
+                affectedRecord: affectedRecord || null,
+                metadata: metadata || undefined
+            }))
+        });
+    } catch (err) {
+        logger.warn({ message: "Attendance admin notification warning", error: err.message });
+    }
+}
+
+async function notifyStaffUser({
+    userId,
+    tenantId = null,
+    eventType,
+    title,
+    message,
+    severity = "INFO",
+    affectedRecord = null,
+    metadata = null
+}) {
+    if (!userId) return;
+    try {
+        await prisma.systemNotification.create({
+            data: {
+                eventType,
+                recipientUserId: userId,
+                tenantId,
+                title,
+                message,
+                severity,
+                channel: "IN_APP",
+                deliveryStatus: "DELIVERED",
+                actionUrl: "/module/HR",
+                affectedRecord: affectedRecord || null,
+                metadata: metadata || undefined
+            }
+        });
+    } catch (err) {
+        logger.warn({ message: "Attendance staff notification warning", error: err.message });
+    }
 }
 
 function formatActorName(actor) {
@@ -144,7 +225,14 @@ async function getOrCreatePolicy(explicitHospitalId) {
                 tokenTtlSeconds: 120,
                 allowManualOverride: true,
                 allowOfflineExceptionQueue: true,
-                retentionDays: 365
+                retentionDays: 365,
+                officialReportingTime: "07:30",
+                officialClosingTime: "17:00",
+                lateArrivalGraceMinutes: 15,
+                clockOutGraceMinutes: 30,
+                clockOutReminderEnabled: true,
+                requirePostLoginGate: true,
+                institutionTimezone: "UTC"
             }
         });
     }
@@ -154,6 +242,13 @@ async function getOrCreatePolicy(explicitHospitalId) {
 async function updatePolicy(updates = {}, actor, explicitHospitalId) {
     const { hospitalId, tenantId } = await resolveScopeHospital(explicitHospitalId);
     const current = await getOrCreatePolicy(hospitalId);
+
+    if (updates.officialReportingTime !== undefined && !isValidHHMM(updates.officialReportingTime)) {
+        throw new AppError("officialReportingTime must be in 24-hour HH:MM format (e.g. 07:30).", 400, "INVALID_REPORTING_TIME");
+    }
+    if (updates.officialClosingTime !== undefined && !isValidHHMM(updates.officialClosingTime)) {
+        throw new AppError("officialClosingTime must be in 24-hour HH:MM format (e.g. 17:00).", 400, "INVALID_CLOSING_TIME");
+    }
 
     const nextData = {
         tenantId: tenantId || current.tenantId,
@@ -168,6 +263,13 @@ async function updatePolicy(updates = {}, actor, explicitHospitalId) {
         allowManualOverride: updates.allowManualOverride !== undefined ? Boolean(updates.allowManualOverride) : current.allowManualOverride,
         allowOfflineExceptionQueue: updates.allowOfflineExceptionQueue !== undefined ? Boolean(updates.allowOfflineExceptionQueue) : current.allowOfflineExceptionQueue,
         retentionDays: updates.retentionDays !== undefined ? Math.max(30, Math.min(3650, Number(updates.retentionDays))) : current.retentionDays,
+        officialReportingTime: updates.officialReportingTime !== undefined ? parseHHMM(updates.officialReportingTime, "07:30").normalized : current.officialReportingTime,
+        officialClosingTime: updates.officialClosingTime !== undefined ? parseHHMM(updates.officialClosingTime, "17:00").normalized : current.officialClosingTime,
+        lateArrivalGraceMinutes: updates.lateArrivalGraceMinutes !== undefined ? Math.max(0, Math.min(240, Number(updates.lateArrivalGraceMinutes))) : current.lateArrivalGraceMinutes,
+        clockOutGraceMinutes: updates.clockOutGraceMinutes !== undefined ? Math.max(0, Math.min(360, Number(updates.clockOutGraceMinutes))) : current.clockOutGraceMinutes,
+        clockOutReminderEnabled: updates.clockOutReminderEnabled !== undefined ? Boolean(updates.clockOutReminderEnabled) : current.clockOutReminderEnabled,
+        requirePostLoginGate: updates.requirePostLoginGate !== undefined ? Boolean(updates.requirePostLoginGate) : current.requirePostLoginGate,
+        institutionTimezone: updates.institutionTimezone !== undefined ? String(updates.institutionTimezone || "UTC").trim().slice(0, 64) : current.institutionTimezone,
         updatedBy: formatActorName(actor)
     };
 
@@ -182,7 +284,7 @@ async function updatePolicy(updates = {}, actor, explicitHospitalId) {
             role: actor?.role || null,
             action: "ATTENDANCE_SECURITY_POLICY_UPDATED",
             module: "ATTENDANCE_SECURITY",
-            description: `Updated attendance security policy for hospital ${hospitalId} (enforceGeofence=${updated.enforceGeofence}, maxAccuracy=${updated.maxAccuracyMeters}m, liveCamera=${updated.requireLiveCamera}).`
+            description: `Updated attendance security & duty policy for hospital ${hospitalId} (reporting=${updated.officialReportingTime}, closing=${updated.officialClosingTime}, lateGrace=${updated.lateArrivalGraceMinutes}m, clockOutGrace=${updated.clockOutGraceMinutes}m, geofence=${updated.enforceGeofence}).`
         }
     });
 
@@ -432,6 +534,21 @@ async function resolveAuthorizedLocationsForEmployee(userId, hospitalId) {
     };
 }
 
+function resolveCanonicalStatusForRow(row) {
+    if (!row) return "NOT_CLOCKED_IN";
+    if (row.attendanceStatus && CANONICAL_STATUS_SET.has(row.attendanceStatus)) {
+        return row.attendanceStatus;
+    }
+    const legacy = String(row.status || "").toUpperCase();
+    if (legacy === "BYPASSED") return "BYPASSED";
+    if (legacy === "MISSED_CLOCK_OUT") return "MISSED_CLOCK_OUT";
+    if (legacy === "PENDING_VERIFICATION") return "PENDING_VERIFICATION";
+    if (legacy === "APPROVED_CORRECTION") return "APPROVED_CORRECTION";
+    if (row.clockOutTime) return "CLOCKED_OUT";
+    if (legacy === "LATE") return "LATE";
+    return "CLOCKED_IN";
+}
+
 async function getTodayOpenAttendance(userId) {
     const { start, end } = getUtcDayRange(new Date());
     const records = await prisma.staffAttendance.findMany({
@@ -441,13 +558,39 @@ async function getTodayOpenAttendance(userId) {
         },
         orderBy: { createdAt: "desc" }
     });
-    const openRecord = records.find((r) => !r.clockOutTime) || null;
-    const latestRecord = records[0] || null;
-    return { openRecord, latestRecord, todayRecords: records };
+    const openRecord =
+        records.find((r) => {
+            const st = resolveCanonicalStatusForRow(r);
+            return !r.clockOutTime && (st === "CLOCKED_IN" || st === "LATE");
+        }) || null;
+    const bypassRecord =
+        records.find((r) => resolveCanonicalStatusForRow(r) === "BYPASSED" || r.hadBypassEarlierToday) || null;
+    const pendingRecord =
+        records.find((r) => resolveCanonicalStatusForRow(r) === "PENDING_VERIFICATION") || null;
+    const missedClockOutRecord =
+        records.find((r) => resolveCanonicalStatusForRow(r) === "MISSED_CLOCK_OUT") || null;
+    const completedRecord =
+        records.find((r) => {
+            const st = resolveCanonicalStatusForRow(r);
+            return st === "CLOCKED_OUT" || st === "APPROVED_CORRECTION" || Boolean(r.clockOutTime);
+        }) || null;
+    const latestRecord = openRecord || completedRecord || missedClockOutRecord || pendingRecord || bypassRecord || records[0] || null;
+    const canonicalStatus = latestRecord ? resolveCanonicalStatusForRow(latestRecord) : "NOT_CLOCKED_IN";
+
+    return {
+        openRecord,
+        bypassRecord,
+        pendingRecord,
+        missedClockOutRecord,
+        completedRecord,
+        latestRecord,
+        canonicalStatus,
+        todayRecords: records
+    };
 }
 
 async function getMyAttendanceSecurityStatus(actor, explicitHospitalId) {
-    const { hospitalId } = await resolveScopeHospital(explicitHospitalId);
+    const { hospitalId, hospitalName } = await resolveScopeHospital(explicitHospitalId);
     const [policy, locInfo, todayState, recentVerifications] = await Promise.all([
         getOrCreatePolicy(hospitalId),
         resolveAuthorizedLocationsForEmployee(actor.id, hospitalId),
@@ -459,8 +602,30 @@ async function getMyAttendanceSecurityStatus(actor, explicitHospitalId) {
         })
     ]);
 
+    const now = new Date();
+    const isClockedIn = Boolean(todayState.openRecord);
+    const hasCompletedShiftToday = Boolean(!isClockedIn && todayState.completedRecord);
+    const bypassedToday = Boolean(todayState.bypassRecord);
+    const hasPendingVerificationToday = Boolean(todayState.pendingRecord);
+    const missedClockOutToday = Boolean(todayState.missedClockOutRecord);
+    const clockOutReminder = evaluateClockOutReminder(now, policy, isClockedIn);
+    const isExemptRole = actor?.role === "PATIENT" || actor?.role === "DEVELOPER";
+    const requiresPostLoginGate = Boolean(
+        !isExemptRole &&
+        policy.requirePostLoginGate !== false &&
+        !isClockedIn &&
+        !hasCompletedShiftToday &&
+        !bypassedToday &&
+        !hasPendingVerificationToday &&
+        !missedClockOutToday
+    );
+
     return {
         hospitalId,
+        institution: {
+            id: hospitalId,
+            name: hospitalName
+        },
         employee: {
             id: actor.id,
             name: formatActorName(actor),
@@ -474,8 +639,27 @@ async function getMyAttendanceSecurityStatus(actor, explicitHospitalId) {
             requireLiveCamera: policy.requireLiveCamera,
             requireSubmitTimeRecheck: policy.requireSubmitTimeRecheck,
             tokenTtlSeconds: policy.tokenTtlSeconds,
-            allowManualOverride: policy.allowManualOverride
+            allowManualOverride: policy.allowManualOverride,
+            allowOfflineExceptionQueue: policy.allowOfflineExceptionQueue,
+            officialReportingTime: policy.officialReportingTime,
+            officialClosingTime: policy.officialClosingTime,
+            lateArrivalGraceMinutes: policy.lateArrivalGraceMinutes,
+            clockOutGraceMinutes: policy.clockOutGraceMinutes,
+            clockOutReminderEnabled: policy.clockOutReminderEnabled,
+            requirePostLoginGate: policy.requirePostLoginGate,
+            institutionTimezone: policy.institutionTimezone
         },
+        dutySchedule: {
+            officialReportingTime: policy.officialReportingTime || "07:30",
+            officialClosingTime: policy.officialClosingTime || "17:00",
+            lateArrivalGraceMinutes: policy.lateArrivalGraceMinutes ?? 15,
+            clockOutGraceMinutes: policy.clockOutGraceMinutes ?? 30,
+            clockOutReminderEnabled: policy.clockOutReminderEnabled !== false,
+            requirePostLoginGate: policy.requirePostLoginGate !== false,
+            institutionTimezone: policy.institutionTimezone || "UTC",
+            serverNowIso: now.toISOString()
+        },
+        outsideWorkplaceMessage: OUTSIDE_WORKPLACE_EXACT_MESSAGE,
         hasExplicitBranchRestriction: locInfo.hasExplicitBranchRestriction,
         assignedLocations: locInfo.authorizedLocations.map((l) => ({
             id: l.id,
@@ -490,11 +674,19 @@ async function getMyAttendanceSecurityStatus(actor, explicitHospitalId) {
             status: l.status
         })),
         todayStatus: {
-            isClockedIn: Boolean(todayState.openRecord),
-            hasCompletedShiftToday: Boolean(!todayState.openRecord && todayState.latestRecord && todayState.latestRecord.clockOutTime),
+            canonicalStatus: todayState.canonicalStatus,
+            isClockedIn,
+            hasCompletedShiftToday,
+            bypassedToday,
+            hasPendingVerificationToday,
+            missedClockOutToday,
+            requiresPostLoginGate,
+            clockOutReminder,
             openAttendance: todayState.openRecord,
+            bypassAttendance: todayState.bypassRecord,
             latestAttendance: todayState.latestRecord,
-            nextRecommendedAction: todayState.openRecord ? "CLOCK_OUT" : "CLOCK_IN"
+            dutyDurationMinutes: todayState.latestRecord?.dutyDurationMinutes ?? null,
+            nextRecommendedAction: isClockedIn ? "CLOCK_OUT" : "CLOCK_IN"
         },
         recentVerifications: recentVerifications.map((v) => ({
             id: v.id,
@@ -712,8 +904,9 @@ async function authorizeCaptureSession(payload = {}, actor, reqMeta = {}) {
         }
 
         const failureMessage =
-            ATTENDANCE_FAILURE_MESSAGES[failureCode] ||
-            ATTENDANCE_FAILURE_MESSAGES.OUTSIDE_GEOFENCE;
+            failureCode === "OUTSIDE_GEOFENCE"
+                ? OUTSIDE_WORKPLACE_EXACT_MESSAGE
+                : (ATTENDANCE_FAILURE_MESSAGES[failureCode] || OUTSIDE_WORKPLACE_EXACT_MESSAGE);
 
         await recordSecurityEvent({
             hospitalId,
@@ -1114,47 +1307,72 @@ async function submitVerifiedAttendance(expectedActionType, payload = {}, actor,
         const { start, end } = getUtcDayRange(serverNow);
 
         if (expectedActionType === "CLOCK_IN") {
-            const existingOpen = await tx.staffAttendance.findFirst({
-                where: { staffId: actor.id, clockInDate: { gte: start, lte: end }, clockOutTime: null }
+            const existingToday = await tx.staffAttendance.findMany({
+                where: { staffId: actor.id, clockInDate: { gte: start, lte: end } },
+                orderBy: { createdAt: "desc" }
+            });
+            const existingOpen = existingToday.find((r) => {
+                const st = resolveCanonicalStatusForRow(r);
+                return !r.clockOutTime && (st === "CLOCKED_IN" || st === "LATE");
             });
             if (existingOpen) {
                 throw new AppError(ATTENDANCE_FAILURE_MESSAGES.DUPLICATE_ATTENDANCE, 409, "DUPLICATE_ATTENDANCE");
             }
 
+            // Retain bypass history if staff bypassed earlier today before arriving at workplace
+            const priorBypass = existingToday.find((r) => resolveCanonicalStatusForRow(r) === "BYPASSED" || r.hadBypassEarlierToday) || null;
+            const punctuality = evaluateClockInPunctuality(serverNow, policy);
             const attendanceNumber = `ATT-${serverNow.getUTCFullYear()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+
             attendanceRecord = await tx.staffAttendance.create({
                 data: {
                     attendanceNumber,
+                    hospitalId,
                     staffId: actor.id,
                     staffName: employeeName,
+                    staffRole: actor.role || resolvedDepartment,
                     department: resolvedDepartment,
+                    locationId: session.locationId,
+                    locationName: session.location.name,
                     clockInDate: serverNow,
                     clockInTime: serverTimeStr,
                     workstationOrTerminal: `GEOFENCE_CAMERA:${session.location.locationCode}`,
-                    status: "PRESENT_ON_TIME",
+                    status: punctuality.legacyStatus,
+                    attendanceStatus: punctuality.attendanceStatus,
+                    dutyStartNote: payload.dutyStartNote ? String(payload.dutyStartNote).trim().slice(0, 500) : null,
+                    officialReportingTime: policy.officialReportingTime || "07:30",
+                    officialClosingTime: policy.officialClosingTime || "17:00",
                     hoursWorked: 0.0,
+                    dutyDurationMinutes: 0,
+                    hadBypassEarlierToday: Boolean(priorBypass),
+                    bypassedAt: priorBypass ? (priorBypass.bypassedAt || priorBypass.createdAt) : null,
+                    bypassReason: priorBypass ? priorBypass.bypassReason : null,
                     verifiedBy: `GBS_ATTENDANCE_ENGINE (${session.sessionCode})`
                 }
             });
         } else {
-            const existingOpen = await tx.staffAttendance.findFirst({
+            const existingToday = await tx.staffAttendance.findMany({
                 where: { staffId: actor.id, clockInDate: { gte: start, lte: end }, clockOutTime: null },
                 orderBy: { createdAt: "desc" }
+            });
+            const existingOpen = existingToday.find((r) => {
+                const st = resolveCanonicalStatusForRow(r);
+                return st === "CLOCKED_IN" || st === "LATE";
             });
             if (!existingOpen) {
                 throw new AppError("No active open clock-in found for clock-out.", 409, "NO_OPEN_CLOCK_IN");
             }
 
-            const elapsedHours = Math.max(
-                0.01,
-                Number(((serverNow.getTime() - new Date(existingOpen.clockInDate).getTime()) / 3600000).toFixed(2))
-            );
+            const duration = computeDutyDuration(existingOpen.clockInDate, serverNow);
 
             attendanceRecord = await tx.staffAttendance.update({
                 where: { id: existingOpen.id },
                 data: {
                     clockOutTime: serverTimeStr,
-                    hoursWorked: elapsedHours,
+                    status: "CLOCKED_OUT",
+                    attendanceStatus: "CLOCKED_OUT",
+                    hoursWorked: duration.hoursWorked,
+                    dutyDurationMinutes: duration.dutyDurationMinutes,
                     verifiedBy: `${existingOpen.verifiedBy || "GBS_ATTENDANCE_ENGINE"} | OUT:${session.sessionCode}`
                 }
             });
@@ -1540,6 +1758,840 @@ async function getAttendanceSecuritySummary(explicitHospitalId) {
     };
 }
 
+/* ============================================================================
+ * 8. FOLDER 3: BYPASS WORKFLOW, OFFLINE PENDING QUEUE, MISSED CLOCK-OUT JOB,
+ *    LIVE 8-STATUS ADMIN REGISTER, DAILY/WEEKLY/MONTHLY REPORTS & CORRECTIONS
+ * ========================================================================== */
+
+async function recordAttendanceBypass(payload = {}, actor, reqMeta = {}) {
+    const { hospitalId, hospitalName, tenantId } = await resolveScopeHospital(payload.hospitalId);
+    const policy = await getOrCreatePolicy(hospitalId);
+    const employeeName = formatActorName(actor);
+    const serverNow = new Date();
+    const resolvedDepartment = String(payload.department || actor.role || "GENERAL").toUpperCase();
+    const bypassReason = payload.reason
+        ? String(payload.reason).trim().slice(0, 500)
+        : "Staff bypassed workplace attendance gate to access dashboard (Not Marked Present).";
+    const ipAddress = reqMeta.ipAddress || null;
+    const attendanceNumber = `BYP-${serverNow.getUTCFullYear()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+
+    const result = await prisma.$transaction(async (tx) => {
+        const attendance = await tx.staffAttendance.create({
+            data: {
+                attendanceNumber,
+                hospitalId,
+                staffId: actor.id,
+                staffName: employeeName,
+                staffRole: actor.role || resolvedDepartment,
+                department: resolvedDepartment,
+                locationName: payload.locationName ? String(payload.locationName).trim() : "Outside Approved Workplace / Unverified",
+                clockInDate: serverNow,
+                clockInTime: "--:--",
+                clockOutTime: null,
+                workstationOrTerminal: "POST_LOGIN_BYPASS_GATE",
+                status: "BYPASSED",
+                attendanceStatus: "BYPASSED",
+                dutyStartNote: payload.dutyStartNote ? String(payload.dutyStartNote).trim().slice(0, 500) : null,
+                officialReportingTime: policy.officialReportingTime || "07:30",
+                officialClosingTime: policy.officialClosingTime || "17:00",
+                hoursWorked: 0.0,
+                dutyDurationMinutes: 0,
+                bypassedAt: serverNow,
+                bypassReason,
+                hadBypassEarlierToday: true,
+                verifiedBy: "BYPASSED_NOT_PRESENT"
+            }
+        });
+
+        const verification = await tx.attendanceVerificationRecord.create({
+            data: {
+                tenantId,
+                hospitalId,
+                userId: actor.id,
+                employeeName,
+                department: resolvedDepartment,
+                staffAttendanceId: attendance.id,
+                locationName: "Bypassed — Not Marked Present",
+                actionType: "BYPASS",
+                verificationMethod: "BYPASS_NOT_PRESENT",
+                verificationStatus: "BYPASSED",
+                serverTimestamp: serverNow,
+                submitLatitude: payload.latitude !== undefined && Number.isFinite(Number(payload.latitude)) ? Number(payload.latitude) : null,
+                submitLongitude: payload.longitude !== undefined && Number.isFinite(Number(payload.longitude)) ? Number(payload.longitude) : null,
+                submitAccuracyMeters: payload.accuracyMeters !== undefined && Number.isFinite(Number(payload.accuracyMeters)) ? Number(payload.accuracyMeters) : null,
+                deviceFingerprint: payload.deviceFingerprint || null,
+                ipAddress,
+                reviewNotes: bypassReason
+            }
+        });
+
+        await tx.attendanceSecurityEvent.create({
+            data: {
+                tenantId,
+                hospitalId,
+                userId: actor.id,
+                employeeName,
+                actionType: "BYPASS",
+                eventType: "ATTENDANCE_BYPASSED",
+                severity: "WARNING",
+                message: `${employeeName} (${actor.role}) bypassed attendance gate at ${serverNow.toISOString()} — NOT marked present. Reason: ${bypassReason}`,
+                latitude: payload.latitude !== undefined && Number.isFinite(Number(payload.latitude)) ? Number(payload.latitude) : null,
+                longitude: payload.longitude !== undefined && Number.isFinite(Number(payload.longitude)) ? Number(payload.longitude) : null,
+                accuracyMeters: payload.accuracyMeters !== undefined && Number.isFinite(Number(payload.accuracyMeters)) ? Number(payload.accuracyMeters) : null,
+                deviceFingerprint: payload.deviceFingerprint || null,
+                ipAddress
+            }
+        });
+
+        await tx.auditLog.create({
+            data: {
+                userId: actor.id,
+                role: actor.role,
+                action: "ATTENDANCE_BYPASSED",
+                module: "ATTENDANCE_SECURITY",
+                description: `${employeeName} (${actor.role}) bypassed staff reporting clock-in at ${hospitalName} (${attendanceNumber}). Marked BYPASSED (not present).`
+            }
+        });
+
+        return { attendance, verification };
+    });
+
+    await notifyAttendanceAdmins({
+        tenantId,
+        eventType: "ATTENDANCE_BYPASS_ALERT",
+        title: "GBS Attendance Alert — Bypass",
+        message: `${employeeName} (${actor.role}) bypassed workplace clock-in at ${hospitalName} on ${serverNow.toISOString().slice(0, 10)} at ${formatTimeHHMM(serverNow)}. Staff was granted dashboard access and is NOT marked present.`,
+        severity: "WARNING",
+        affectedRecord: attendanceNumber,
+        metadata: {
+            staffId: actor.id,
+            staffName: employeeName,
+            staffRole: actor.role,
+            hospitalId,
+            hospitalName,
+            attendanceId: result.attendance.id,
+            attendanceNumber,
+            bypassedAt: serverNow.toISOString(),
+            status: "BYPASSED",
+            reason: bypassReason
+        }
+    });
+
+    return {
+        bypassed: true,
+        markedPresent: false,
+        canonicalStatus: "BYPASSED",
+        attendance: result.attendance,
+        verificationId: result.verification.id,
+        adminAlertDispatched: true
+    };
+}
+
+async function submitOfflinePendingAttendance(payload = {}, actor, reqMeta = {}) {
+    const { hospitalId, hospitalName, tenantId } = await resolveScopeHospital(payload.hospitalId);
+    const policy = await getOrCreatePolicy(hospitalId);
+    if (!policy.allowOfflineExceptionQueue) {
+        throw new AppError(
+            "Offline attendance queueing is disabled by organization policy.",
+            403,
+            "OFFLINE_QUEUE_DISABLED"
+        );
+    }
+
+    const actionType = String(payload.actionType || "CLOCK_IN").trim().toUpperCase();
+    if (!VALID_ACTIONS.has(actionType)) {
+        throw new AppError("actionType must be CLOCK_IN or CLOCK_OUT.", 400, "INVALID_ACTION_TYPE");
+    }
+
+    const employeeName = formatActorName(actor);
+    const serverNow = new Date();
+    const capturedAt = payload.capturedAt ? new Date(payload.capturedAt) : serverNow;
+    const effectiveDate = Number.isFinite(capturedAt.getTime()) ? capturedAt : serverNow;
+    const resolvedDepartment = String(payload.department || actor.role || "GENERAL").toUpperCase();
+    const reason = String(payload.reason || "Network unavailable during workplace reporting — queued for server & Admin verification.").trim();
+    const attendanceNumber = `PND-${serverNow.getUTCFullYear()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    const requestCode = `EXC-OFF-${serverNow.getUTCFullYear()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+    const result = await prisma.$transaction(async (tx) => {
+        const attendance = await tx.staffAttendance.create({
+            data: {
+                attendanceNumber,
+                hospitalId,
+                staffId: actor.id,
+                staffName: employeeName,
+                staffRole: actor.role || resolvedDepartment,
+                department: resolvedDepartment,
+                locationName: payload.locationName ? String(payload.locationName).trim() : "Offline — Pending Verification",
+                clockInDate: effectiveDate,
+                clockInTime: formatTimeHHMM(effectiveDate),
+                clockOutTime: null,
+                workstationOrTerminal: "OFFLINE_PENDING_QUEUE",
+                status: "PENDING_VERIFICATION",
+                attendanceStatus: "PENDING_VERIFICATION",
+                dutyStartNote: payload.dutyStartNote ? String(payload.dutyStartNote).trim().slice(0, 500) : null,
+                officialReportingTime: policy.officialReportingTime || "07:30",
+                officialClosingTime: policy.officialClosingTime || "17:00",
+                hoursWorked: 0.0,
+                dutyDurationMinutes: 0,
+                verifiedBy: "PENDING_ADMIN_VERIFICATION"
+            }
+        });
+
+        const verification = await tx.attendanceVerificationRecord.create({
+            data: {
+                tenantId,
+                hospitalId,
+                userId: actor.id,
+                employeeName,
+                department: resolvedDepartment,
+                staffAttendanceId: attendance.id,
+                locationName: "Offline Capture — Pending Verification",
+                actionType,
+                verificationMethod: "OFFLINE_PENDING_REVIEW",
+                verificationStatus: "FLAGGED_REVIEW",
+                serverTimestamp: serverNow,
+                submitLatitude: payload.latitude !== undefined && Number.isFinite(Number(payload.latitude)) ? Number(payload.latitude) : null,
+                submitLongitude: payload.longitude !== undefined && Number.isFinite(Number(payload.longitude)) ? Number(payload.longitude) : null,
+                submitAccuracyMeters: payload.accuracyMeters !== undefined && Number.isFinite(Number(payload.accuracyMeters)) ? Number(payload.accuracyMeters) : null,
+                deviceFingerprint: payload.deviceFingerprint || null,
+                ipAddress: reqMeta.ipAddress || null,
+                reviewNotes: reason
+            }
+        });
+
+        const exceptionReq = await tx.attendanceExceptionRequest.create({
+            data: {
+                requestCode,
+                tenantId,
+                hospitalId,
+                userId: actor.id,
+                employeeName,
+                department: resolvedDepartment,
+                actionType,
+                exceptionCategory: "INTERNET_INTERRUPTION",
+                reason,
+                supportingEvidence: `Offline sync ${attendanceNumber} captured at ${effectiveDate.toISOString()}`,
+                requestedTimestamp: effectiveDate,
+                status: "PENDING_REVIEW",
+                linkedAttendanceId: attendance.id,
+                linkedVerificationId: verification.id
+            }
+        });
+
+        await tx.attendanceSecurityEvent.create({
+            data: {
+                tenantId,
+                hospitalId,
+                userId: actor.id,
+                employeeName,
+                actionType,
+                eventType: "OFFLINE_PENDING_VERIFICATION",
+                severity: "WARNING",
+                message: `${employeeName} synced offline ${actionType} (${attendanceNumber}) marked strictly PENDING_VERIFICATION for Admin review.`,
+                latitude: payload.latitude !== undefined && Number.isFinite(Number(payload.latitude)) ? Number(payload.latitude) : null,
+                longitude: payload.longitude !== undefined && Number.isFinite(Number(payload.longitude)) ? Number(payload.longitude) : null,
+                deviceFingerprint: payload.deviceFingerprint || null,
+                ipAddress: reqMeta.ipAddress || null
+            }
+        });
+
+        return { attendance, verification, exceptionReq };
+    });
+
+    await notifyAttendanceAdmins({
+        tenantId,
+        eventType: "ATTENDANCE_OFFLINE_PENDING_ALERT",
+        title: "GBS Attendance Alert — Pending Offline Verification",
+        message: `${employeeName} (${actor.role}) submitted an offline ${actionType} at ${hospitalName} (${attendanceNumber}). Status is PENDING_VERIFICATION until reviewed.`,
+        severity: "WARNING",
+        affectedRecord: attendanceNumber
+    });
+
+    return {
+        queued: true,
+        canonicalStatus: "PENDING_VERIFICATION",
+        attendance: result.attendance,
+        exceptionRequest: result.exceptionReq
+    };
+}
+
+async function runMissedClockOutSweep({ hospitalId = null, referenceTime = null, actor = null } = {}) {
+    const refNow = referenceTime ? new Date(referenceTime) : new Date();
+    if (!Number.isFinite(refNow.getTime())) {
+        throw new AppError("Invalid referenceTime for missed clock-out sweep.", 400, "INVALID_REFERENCE_TIME");
+    }
+
+    const hospitals = hospitalId
+        ? await prisma.hospital.findMany({ where: { id: hospitalId }, select: { id: true, name: true } })
+        : await prisma.hospital.findMany({ select: { id: true, name: true } });
+
+    const flaggedRecords = [];
+    let evaluatedCount = 0;
+
+    for (const hosp of hospitals) {
+        const policy = await getOrCreatePolicy(hosp.id);
+        const tenant = await prisma.tenant.findFirst({
+            where: { hospitalId: hosp.id },
+            select: { id: true }
+        });
+
+        // Find all open active shifts (CLOCKED_IN or LATE, clockOutTime === null) for this hospital
+        const openShifts = await prisma.staffAttendance.findMany({
+            where: {
+                clockOutTime: null,
+                attendanceStatus: { in: ["CLOCKED_IN", "LATE"] },
+                OR: [{ hospitalId: hosp.id }, { hospitalId: null }]
+            },
+            orderBy: { clockInDate: "asc" }
+        });
+
+        for (const shift of openShifts) {
+            if (shift.hospitalId && shift.hospitalId !== hosp.id) continue;
+            evaluatedCount += 1;
+
+            const shiftPolicy = {
+                officialReportingTime: shift.officialReportingTime || policy.officialReportingTime || "07:30",
+                officialClosingTime: shift.officialClosingTime || policy.officialClosingTime || "17:00",
+                clockOutGraceMinutes: policy.clockOutGraceMinutes ?? 30
+            };
+
+            const check = isMissedClockOutPastGrace(shift.clockInDate, refNow, shiftPolicy);
+            if (!check.missed) continue;
+
+            // CRITICAL RULE: NEVER fabricate a clockOutTime! Keep clockOutTime strictly null.
+            const updated = await prisma.$transaction(async (tx) => {
+                const row = await tx.staffAttendance.update({
+                    where: { id: shift.id },
+                    data: {
+                        hospitalId: shift.hospitalId || hosp.id,
+                        status: "MISSED_CLOCK_OUT",
+                        attendanceStatus: "MISSED_CLOCK_OUT",
+                        clockOutTime: null,
+                        missedClockOutFlaggedAt: refNow
+                    }
+                });
+
+                await tx.attendanceSecurityEvent.create({
+                    data: {
+                        tenantId: tenant?.id || null,
+                        hospitalId: hosp.id,
+                        userId: shift.staffId,
+                        employeeName: shift.staffName,
+                        locationId: shift.locationId || null,
+                        actionType: "CLOCK_OUT",
+                        eventType: "MISSED_CLOCK_OUT_FLAGGED",
+                        severity: "HIGH",
+                        message: `${shift.staffName} did not clock out by ${check.officialClosingTime} + ${check.clockOutGraceMinutes}m grace period (clock-in ${shift.clockInTime}). Flagged MISSED_CLOCK_OUT with no fabricated departure time.`,
+                        metadata: {
+                            attendanceId: shift.id,
+                            attendanceNumber: shift.attendanceNumber,
+                            clockInTime: shift.clockInTime,
+                            officialClosingTime: check.officialClosingTime,
+                            flaggedAt: refNow.toISOString()
+                        }
+                    }
+                });
+
+                await tx.auditLog.create({
+                    data: {
+                        userId: actor?.id || null,
+                        role: actor?.role || "SYSTEM_SCHEDULER",
+                        action: "ATTENDANCE_MISSED_CLOCK_OUT_FLAGGED",
+                        module: "ATTENDANCE_SECURITY",
+                        description: `Auto-flagged ${shift.staffName} (${shift.attendanceNumber}) as MISSED_CLOCK_OUT after ${check.officialClosingTime} + ${check.clockOutGraceMinutes}m grace period. Departure time intentionally left blank.`
+                    }
+                });
+
+                return row;
+            });
+
+            const shiftDayStr = new Date(shift.clockInDate).toISOString().slice(0, 10);
+            await notifyAttendanceAdmins({
+                tenantId: tenant?.id || null,
+                eventType: "ATTENDANCE_MISSED_CLOCK_OUT_ALERT",
+                title: "GBS Attendance Alert — Missed Clock-Out",
+                message: `${shift.staffName} (${shift.staffRole || shift.department}) clocked in at ${shift.clockInTime} on ${shiftDayStr} at ${hosp.name} and did not clock out after official closing time (${check.officialClosingTime} + ${check.clockOutGraceMinutes}m grace). Flagged MISSED_CLOCK_OUT at ${refNow.toISOString()}.`,
+                severity: "HIGH",
+                affectedRecord: shift.attendanceNumber,
+                metadata: {
+                    attendanceId: shift.id,
+                    attendanceNumber: shift.attendanceNumber,
+                    staffId: shift.staffId,
+                    staffName: shift.staffName,
+                    shiftDate: shiftDayStr,
+                    clockInTime: shift.clockInTime,
+                    officialClosingTime: check.officialClosingTime,
+                    flaggedAt: refNow.toISOString()
+                }
+            });
+
+            flaggedRecords.push(updated);
+        }
+    }
+
+    return {
+        evaluatedCount,
+        flaggedCount: flaggedRecords.length,
+        referenceTime: refNow.toISOString(),
+        flaggedRecords
+    };
+}
+
+async function getAdminAttendanceRegister(filters = {}, explicitHospitalId) {
+    const { hospitalId, hospitalName } = await resolveScopeHospital(explicitHospitalId);
+    const policy = await getOrCreatePolicy(hospitalId);
+
+    const now = new Date();
+    let rangeStart;
+    let rangeEnd;
+    let isSingleDay = true;
+
+    if (filters.from || filters.to) {
+        isSingleDay = false;
+        const fromDate = filters.from ? new Date(filters.from) : new Date(now.getTime() - 7 * 86400000);
+        const toDate = filters.to ? new Date(filters.to) : now;
+        rangeStart = getUtcDayRange(fromDate).start;
+        rangeEnd = getUtcDayRange(toDate).end;
+    } else {
+        const targetDate = filters.date ? new Date(filters.date) : now;
+        const dayRange = getUtcDayRange(Number.isFinite(targetDate.getTime()) ? targetDate : now);
+        rangeStart = dayRange.start;
+        rangeEnd = dayRange.end;
+    }
+
+    const [attendanceRows, verifications, activeStaffUsers] = await Promise.all([
+        prisma.staffAttendance.findMany({
+            where: {
+                clockInDate: { gte: rangeStart, lte: rangeEnd },
+                OR: [{ hospitalId }, { hospitalId: null }]
+            },
+            orderBy: { createdAt: "desc" },
+            take: 500
+        }),
+        prisma.attendanceVerificationRecord.findMany({
+            where: {
+                hospitalId,
+                serverTimestamp: { gte: rangeStart, lte: rangeEnd }
+            },
+            orderBy: { serverTimestamp: "desc" },
+            take: 500
+        }),
+        prisma.user.findMany({
+            where: {
+                active: true,
+                role: { name: { notIn: ["PATIENT", "DEVELOPER"] } }
+            },
+            include: { role: true },
+            orderBy: { firstName: "asc" },
+            take: 500
+        })
+    ]);
+
+    const verifByAttendanceId = new Map();
+    for (const v of verifications) {
+        if (!v.staffAttendanceId) continue;
+        const arr = verifByAttendanceId.get(v.staffAttendanceId) || [];
+        arr.push({
+            id: v.id,
+            actionType: v.actionType,
+            verificationMethod: v.verificationMethod,
+            verificationStatus: v.verificationStatus,
+            locationName: v.locationName,
+            serverTimestamp: v.serverTimestamp,
+            submitLatitude: v.submitLatitude,
+            submitLongitude: v.submitLongitude,
+            submitAccuracyMeters: v.submitAccuracyMeters,
+            submitDistanceMeters: v.submitDistanceMeters,
+            photoSha256: v.photoSha256,
+            photoProofData: v.photoProofData || null,
+            hasPhotoProof: Boolean(v.photoProofData)
+        });
+        verifByAttendanceId.set(v.staffAttendanceId, arr);
+    }
+
+    const statusCounts = createEmptyStatusCounts();
+    const staffIdsWithRecords = new Set();
+
+    const mappedRows = attendanceRows.map((row) => {
+        const canonicalStatus = resolveCanonicalStatusForRow(row);
+        staffIdsWithRecords.add(row.staffId);
+        if (statusCounts[canonicalStatus] !== undefined) {
+            statusCounts[canonicalStatus] += 1;
+        }
+        return {
+            id: row.id,
+            attendanceNumber: row.attendanceNumber,
+            staffId: row.staffId,
+            staffName: row.staffName,
+            staffRole: row.staffRole || row.department,
+            department: row.department,
+            locationId: row.locationId,
+            locationName: row.locationName || row.workstationOrTerminal,
+            clockInDate: row.clockInDate,
+            clockInTime: row.clockInTime,
+            clockOutTime: row.clockOutTime,
+            canonicalStatus,
+            legacyStatus: row.status,
+            dutyStartNote: row.dutyStartNote,
+            officialReportingTime: row.officialReportingTime || policy.officialReportingTime,
+            officialClosingTime: row.officialClosingTime || policy.officialClosingTime,
+            hoursWorked: row.hoursWorked,
+            dutyDurationMinutes: row.dutyDurationMinutes,
+            bypassedAt: row.bypassedAt,
+            bypassReason: row.bypassReason,
+            hadBypassEarlierToday: row.hadBypassEarlierToday,
+            missedClockOutFlaggedAt: row.missedClockOutFlaggedAt,
+            correctionReason: row.correctionReason,
+            correctedBy: row.correctedBy,
+            correctedAt: row.correctedAt,
+            originalStatusBeforeCorrection: row.originalStatusBeforeCorrection,
+            originalClockInTime: row.originalClockInTime,
+            originalClockOutTime: row.originalClockOutTime,
+            verifiedBy: row.verifiedBy,
+            verifications: verifByAttendanceId.get(row.id) || []
+        };
+    });
+
+    // Include NOT_CLOCKED_IN active staff rows for single-day live register view
+    const notClockedInRows = [];
+    if (isSingleDay) {
+        for (const u of activeStaffUsers) {
+            if (staffIdsWithRecords.has(u.id)) continue;
+            statusCounts.NOT_CLOCKED_IN += 1;
+            const fullName = `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email;
+            const roleName = u.role?.name || "STAFF";
+            notClockedInRows.push({
+                id: `not-clocked-in-${u.id}`,
+                attendanceNumber: null,
+                staffId: u.id,
+                staffName: fullName,
+                staffRole: roleName,
+                department: roleName,
+                locationId: null,
+                locationName: "Not Reported Yet",
+                clockInDate: rangeStart,
+                clockInTime: null,
+                clockOutTime: null,
+                canonicalStatus: "NOT_CLOCKED_IN",
+                legacyStatus: "NOT_CLOCKED_IN",
+                dutyStartNote: null,
+                officialReportingTime: policy.officialReportingTime,
+                officialClosingTime: policy.officialClosingTime,
+                hoursWorked: 0,
+                dutyDurationMinutes: 0,
+                bypassedAt: null,
+                bypassReason: null,
+                hadBypassEarlierToday: false,
+                missedClockOutFlaggedAt: null,
+                correctionReason: null,
+                correctedBy: null,
+                correctedAt: null,
+                originalStatusBeforeCorrection: null,
+                verifications: []
+            });
+        }
+    }
+
+    let combinedRows = [...mappedRows, ...notClockedInRows];
+
+    if (filters.status && String(filters.status).toUpperCase() !== "ALL") {
+        const wanted = String(filters.status).toUpperCase();
+        combinedRows = combinedRows.filter((r) => r.canonicalStatus === wanted);
+    }
+    if (filters.search && String(filters.search).trim()) {
+        const q = String(filters.search).trim().toLowerCase();
+        combinedRows = combinedRows.filter(
+            (r) =>
+                String(r.staffName || "").toLowerCase().includes(q) ||
+                String(r.attendanceNumber || "").toLowerCase().includes(q) ||
+                String(r.locationName || "").toLowerCase().includes(q)
+        );
+    }
+    if (filters.department && String(filters.department).trim() && String(filters.department).toUpperCase() !== "ALL") {
+        const dep = String(filters.department).trim().toUpperCase();
+        combinedRows = combinedRows.filter((r) => String(r.department || "").toUpperCase() === dep);
+    }
+    if (filters.role && String(filters.role).trim() && String(filters.role).toUpperCase() !== "ALL") {
+        const rName = String(filters.role).trim().toUpperCase();
+        combinedRows = combinedRows.filter((r) => String(r.staffRole || "").toUpperCase() === rName);
+    }
+    if (filters.locationId && String(filters.locationId).trim() && String(filters.locationId).toUpperCase() !== "ALL") {
+        const lid = String(filters.locationId).trim();
+        combinedRows = combinedRows.filter((r) => r.locationId === lid);
+    }
+
+    return {
+        hospitalId,
+        institutionName: hospitalName,
+        rangeStart: rangeStart.toISOString(),
+        rangeEnd: rangeEnd.toISOString(),
+        totalActiveStaff: activeStaffUsers.length,
+        canonicalStatuses: CANONICAL_ATTENDANCE_STATUSES,
+        statusCounts,
+        dutySchedule: {
+            officialReportingTime: policy.officialReportingTime,
+            officialClosingTime: policy.officialClosingTime,
+            lateArrivalGraceMinutes: policy.lateArrivalGraceMinutes,
+            clockOutGraceMinutes: policy.clockOutGraceMinutes
+        },
+        count: combinedRows.length,
+        records: combinedRows
+    };
+}
+
+async function getAttendanceReports(filters = {}, explicitHospitalId) {
+    const { hospitalId, hospitalName } = await resolveScopeHospital(explicitHospitalId);
+    const policy = await getOrCreatePolicy(hospitalId);
+    const period = ["daily", "weekly", "monthly"].includes(String(filters.period || "daily").toLowerCase())
+        ? String(filters.period || "daily").toLowerCase()
+        : "daily";
+
+    const anchor = filters.date ? new Date(filters.date) : new Date();
+    const validAnchor = Number.isFinite(anchor.getTime()) ? anchor : new Date();
+
+    let rangeStart;
+    let rangeEnd;
+    if (period === "daily") {
+        const day = getUtcDayRange(validAnchor);
+        rangeStart = day.start;
+        rangeEnd = day.end;
+    } else if (period === "weekly") {
+        const startDay = new Date(Date.UTC(validAnchor.getUTCFullYear(), validAnchor.getUTCMonth(), validAnchor.getUTCDate() - 6, 0, 0, 0, 0));
+        rangeStart = startDay;
+        rangeEnd = getUtcDayRange(validAnchor).end;
+    } else {
+        const startMonth = new Date(Date.UTC(validAnchor.getUTCFullYear(), validAnchor.getUTCMonth(), 1, 0, 0, 0, 0));
+        const endMonth = new Date(Date.UTC(validAnchor.getUTCFullYear(), validAnchor.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+        rangeStart = startMonth;
+        rangeEnd = endMonth;
+    }
+
+    const where = {
+        clockInDate: { gte: rangeStart, lte: rangeEnd },
+        OR: [{ hospitalId }, { hospitalId: null }]
+    };
+    if (filters.department && String(filters.department).toUpperCase() !== "ALL") {
+        where.department = String(filters.department).toUpperCase();
+    }
+    if (filters.locationId && String(filters.locationId).toUpperCase() !== "ALL") {
+        where.locationId = String(filters.locationId);
+    }
+
+    const [rows, activeStaffCount] = await Promise.all([
+        prisma.staffAttendance.findMany({
+            where,
+            orderBy: { clockInDate: "asc" },
+            take: 2000
+        }),
+        prisma.user.count({
+            where: {
+                active: true,
+                role: { name: { notIn: ["PATIENT", "DEVELOPER"] } }
+            }
+        })
+    ]);
+
+    const statusCounts = createEmptyStatusCounts();
+    const dailyMap = new Map();
+    const staffMap = new Map();
+    let totalDutyMinutes = 0;
+    let verifiedPresentCount = 0;
+    let onTimeCount = 0;
+    let lateCount = 0;
+
+    for (const row of rows) {
+        const st = resolveCanonicalStatusForRow(row);
+        if (statusCounts[st] !== undefined) statusCounts[st] += 1;
+
+        const mins = Number(row.dutyDurationMinutes || Math.round(Number(row.hoursWorked || 0) * 60));
+        totalDutyMinutes += mins;
+
+        if (["CLOCKED_IN", "LATE", "CLOCKED_OUT", "MISSED_CLOCK_OUT", "APPROVED_CORRECTION"].includes(st)) {
+            verifiedPresentCount += 1;
+            if (st === "LATE") lateCount += 1;
+            else onTimeCount += 1;
+        }
+
+        const dayKey = new Date(row.clockInDate).toISOString().slice(0, 10);
+        if (!dailyMap.has(dayKey)) {
+            dailyMap.set(dayKey, { date: dayKey, totalRecords: 0, ...createEmptyStatusCounts(), totalDutyMinutes: 0 });
+        }
+        const dayBucket = dailyMap.get(dayKey);
+        dayBucket.totalRecords += 1;
+        if (dayBucket[st] !== undefined) dayBucket[st] += 1;
+        dayBucket.totalDutyMinutes += mins;
+
+        if (!staffMap.has(row.staffId)) {
+            staffMap.set(row.staffId, {
+                staffId: row.staffId,
+                staffName: row.staffName,
+                staffRole: row.staffRole || row.department,
+                department: row.department,
+                totalEntries: 0,
+                clockedInOrOut: 0,
+                lateArrivals: 0,
+                bypasses: 0,
+                missedClockOuts: 0,
+                approvedCorrections: 0,
+                pendingVerifications: 0,
+                totalDutyMinutes: 0,
+                totalHoursWorked: 0
+            });
+        }
+        const s = staffMap.get(row.staffId);
+        s.totalEntries += 1;
+        s.totalDutyMinutes += mins;
+        s.totalHoursWorked = Number((s.totalDutyMinutes / 60).toFixed(2));
+        if (st === "CLOCKED_IN" || st === "CLOCKED_OUT") s.clockedInOrOut += 1;
+        if (st === "LATE") s.lateArrivals += 1;
+        if (st === "BYPASSED" || row.hadBypassEarlierToday) s.bypasses += 1;
+        if (st === "MISSED_CLOCK_OUT") s.missedClockOuts += 1;
+        if (st === "APPROVED_CORRECTION") s.approvedCorrections += 1;
+        if (st === "PENDING_VERIFICATION") s.pendingVerifications += 1;
+    }
+
+    const punctualityRatePct =
+        verifiedPresentCount > 0 ? Number(((onTimeCount / verifiedPresentCount) * 100).toFixed(1)) : 0;
+
+    return {
+        hospitalId,
+        institutionName: hospitalName,
+        period,
+        rangeStart: rangeStart.toISOString(),
+        rangeEnd: rangeEnd.toISOString(),
+        dutySchedule: {
+            officialReportingTime: policy.officialReportingTime,
+            officialClosingTime: policy.officialClosingTime,
+            lateArrivalGraceMinutes: policy.lateArrivalGraceMinutes,
+            clockOutGraceMinutes: policy.clockOutGraceMinutes
+        },
+        summary: {
+            totalActiveStaff: activeStaffCount,
+            totalRecords: rows.length,
+            verifiedPresentCount,
+            onTimeCount,
+            lateCount,
+            punctualityRatePct,
+            totalDutyMinutes,
+            totalHoursWorked: Number((totalDutyMinutes / 60).toFixed(2)),
+            statusCounts
+        },
+        dailyBreakdown: Array.from(dailyMap.values()),
+        staffSummary: Array.from(staffMap.values())
+    };
+}
+
+async function correctAttendanceRecord(recordId, payload = {}, reviewer, explicitHospitalId) {
+    const { hospitalId, tenantId } = await resolveScopeHospital(explicitHospitalId);
+    const correctionReason = String(payload.correctionReason || payload.reason || "").trim();
+    if (correctionReason.length < 6) {
+        throw new AppError(
+            "A mandatory correction reason (at least 6 characters) is required to amend an attendance record.",
+            400,
+            "MISSING_CORRECTION_REASON"
+        );
+    }
+
+    const existing = await prisma.staffAttendance.findUnique({ where: { id: recordId } });
+    if (!existing) {
+        throw new AppError("Attendance record not found.", 404, "ATTENDANCE_RECORD_NOT_FOUND");
+    }
+    if (existing.hospitalId && existing.hospitalId !== hospitalId) {
+        throw new AppError("Cross-organization attendance correction denied.", 403, "FORBIDDEN_TENANT_ISOLATION");
+    }
+
+    const nextClockInTime = payload.clockInTime !== undefined && payload.clockInTime !== null && String(payload.clockInTime).trim() !== ""
+        ? String(payload.clockInTime).trim()
+        : existing.clockInTime;
+    const nextClockOutTime = payload.clockOutTime !== undefined && payload.clockOutTime !== null && String(payload.clockOutTime).trim() !== ""
+        ? String(payload.clockOutTime).trim()
+        : existing.clockOutTime;
+
+    if (payload.clockInTime !== undefined && payload.clockInTime !== "" && !isValidHHMM(nextClockInTime)) {
+        throw new AppError("Corrected clockInTime must be in HH:MM 24-hour format.", 400, "INVALID_TIME_FORMAT");
+    }
+    if (payload.clockOutTime !== undefined && payload.clockOutTime !== "" && !isValidHHMM(nextClockOutTime)) {
+        throw new AppError("Corrected clockOutTime must be in HH:MM 24-hour format.", 400, "INVALID_TIME_FORMAT");
+    }
+
+    const recomputed = computeDutyDurationFromHHMM(nextClockInTime, nextClockOutTime);
+    const reviewerName = formatActorName(reviewer);
+    const now = new Date();
+    const originalStatus = existing.originalStatusBeforeCorrection || resolveCanonicalStatusForRow(existing);
+
+    const updated = await prisma.$transaction(async (tx) => {
+        const row = await tx.staffAttendance.update({
+            where: { id: recordId },
+            data: {
+                hospitalId: existing.hospitalId || hospitalId,
+                clockInTime: nextClockInTime,
+                clockOutTime: nextClockOutTime,
+                status: "APPROVED_CORRECTION",
+                attendanceStatus: "APPROVED_CORRECTION",
+                hoursWorked: recomputed ? recomputed.hoursWorked : existing.hoursWorked,
+                dutyDurationMinutes: recomputed ? recomputed.dutyDurationMinutes : existing.dutyDurationMinutes,
+                correctionReason,
+                correctedBy: reviewerName,
+                correctedAt: now,
+                // Preserve first original history immutably
+                originalStatusBeforeCorrection: originalStatus,
+                originalClockInTime: existing.originalClockInTime ?? existing.clockInTime,
+                originalClockOutTime: existing.originalClockOutTime !== undefined && existing.originalClockOutTime !== null
+                    ? existing.originalClockOutTime
+                    : existing.clockOutTime,
+                verifiedBy: `${existing.verifiedBy || "SYSTEM"} | CORRECTED_BY:${reviewerName}`
+            }
+        });
+
+        await tx.attendanceSecurityEvent.create({
+            data: {
+                tenantId,
+                hospitalId,
+                userId: existing.staffId,
+                employeeName: existing.staffName,
+                locationId: existing.locationId || null,
+                actionType: "CORRECTION",
+                eventType: "ATTENDANCE_RECORD_CORRECTED",
+                severity: "WARNING",
+                message: `${reviewerName} amended attendance ${existing.attendanceNumber} (${originalStatus} -> APPROVED_CORRECTION). Reason: ${correctionReason}`,
+                metadata: {
+                    recordId,
+                    originalStatus,
+                    originalClockInTime: existing.originalClockInTime ?? existing.clockInTime,
+                    originalClockOutTime: existing.originalClockOutTime ?? existing.clockOutTime,
+                    newClockInTime: nextClockInTime,
+                    newClockOutTime: nextClockOutTime,
+                    correctionReason
+                }
+            }
+        });
+
+        await tx.auditLog.create({
+            data: {
+                userId: reviewer?.id || null,
+                role: reviewer?.role || null,
+                action: "ATTENDANCE_RECORD_CORRECTED",
+                module: "ATTENDANCE_SECURITY",
+                description: `Admin ${reviewerName} corrected attendance ${existing.attendanceNumber} for ${existing.staffName} (${originalStatus} -> APPROVED_CORRECTION). Reason: ${correctionReason}`
+            }
+        });
+
+        return row;
+    });
+
+    await notifyStaffUser({
+        userId: existing.staffId,
+        tenantId,
+        eventType: "ATTENDANCE_RECORD_CORRECTED",
+        title: "Attendance Record Updated by Administrator",
+        message: `Your attendance record ${existing.attendanceNumber} was updated to APPROVED_CORRECTION by ${reviewerName}. Reason: ${correctionReason}`,
+        severity: "INFO",
+        affectedRecord: existing.attendanceNumber
+    });
+
+    return updated;
+}
+
 module.exports = {
     getOrCreatePolicy,
     updatePolicy,
@@ -1552,6 +2604,12 @@ module.exports = {
     getMyAttendanceSecurityStatus,
     authorizeCaptureSession,
     submitVerifiedAttendance,
+    recordAttendanceBypass,
+    submitOfflinePendingAttendance,
+    runMissedClockOutSweep,
+    getAdminAttendanceRegister,
+    getAttendanceReports,
+    correctAttendanceRecord,
     submitExceptionRequest,
     listExceptionRequests,
     reviewExceptionRequest,

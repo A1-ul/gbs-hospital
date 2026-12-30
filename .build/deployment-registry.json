@@ -17,24 +17,24 @@
       "renderServiceId": "srv-dbt7h5gae00c739t58q0",
       "liveWebsiteAddress": "https://gbs-hospital-system.onrender.com",
       "deploymentStatus": "LIVE_AUTO_DEPLOY_ENABLED",
-      "lastSuccessfulDeployment": "2026-12-30T00:14:49.000Z",
-      "databaseConnectionStatus": "CONNECTED_NEON_POSTGRESQL_FRANKFURT_3MS",
+      "lastSuccessfulDeployment": "2026-12-30T00:51:43.379Z",
+      "databaseConnectionStatus": "CONNECTED_NEON_POSTGRESQL_FRANKFURT_1MS",
       "databaseName": "gbs_hospital (Neon Serverless PostgreSQL, Frankfurt eu-central-1, Never Expires)",
       "hostingPlan": "Render Web Service (free / frankfurt) + Neon Serverless PostgreSQL (Free / Frankfurt — Never Expires)",
       "healthCheckPath": "/api/v1/health",
       "autoDeployEnabled": true,
       "ciVerifiedTests": {
-        "backendJestSuites": "52/52 PASSED (434/434 tests, 0 failures)",
-        "frontendAutomatedTests": "61/61 PASSED (28 smoke + 33 unit, 0 failures)",
-        "frontendViteModules": 1627,
+        "backendJestSuites": "53/53 PASSED (437/437 tests on PostgreSQL 18 CI, 0 failures)",
+        "frontendAutomatedTests": "67/67 PASSED (29 smoke + 38 unit, 0 failures)",
+        "frontendViteModules": 1628,
         "prismaModels": 133,
         "activeApiEndpoints": 503
       },
-      "latestCommitSha": "9b253d4",
-      "latestCiRunUrl": "https://github.com/A1-ul/gbs-hospital/actions/runs/52636043896",
+      "latestCommitSha": "2f5dd2c",
+      "latestCiRunUrl": "https://github.com/A1-ul/gbs-hospital/actions/runs/52648654062",
       "latestCiConclusion": "success",
       "latestDeployId": "dep-dcq4pu8473hc739rfqo0"
     }
   ],
-  "lastUpdated": "2026-12-30T00:20:08.826Z"
+  "lastUpdated": "2026-12-30T00:51:43.379Z"
 }

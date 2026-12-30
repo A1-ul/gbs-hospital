@@ -3166,26 +3166,47 @@ model ShiftHandover {
 }
 
 model StaffAttendance {
-  id                      String    @id @default(uuid())
-  attendanceNumber        String    @unique // e.g. ATT-2026-000001
-  staffId                 String
-  staffName               String
-  department              String
-  clockInDate             DateTime  @default(now())
-  clockInTime             String    // "06:55"
-  clockOutTime            String?   // "15:05"
-  workstationOrTerminal   String    @default("BIOMETRIC_TERMINAL_MAIN")
-  status                  String    @default("PRESENT_ON_TIME") // PRESENT_ON_TIME, LATE, OVERTIME, EARLY_DEPARTURE
-  hoursWorked             Float     @default(0.0)
-  verifiedBy              String?
+  id                             String    @id @default(uuid())
+  attendanceNumber               String    @unique // e.g. ATT-2026-000001
+  hospitalId                     String?
+  staffId                        String
+  staffName                      String
+  staffRole                      String?
+  department                     String
+  locationId                     String?
+  locationName                   String?
+  clockInDate                    DateTime  @default(now())
+  clockInTime                    String    // "06:55" (or "--:--" for pure BYPASSED rows)
+  clockOutTime                   String?   // "15:05" (NEVER fabricated for MISSED_CLOCK_OUT)
+  workstationOrTerminal          String    @default("BIOMETRIC_TERMINAL_MAIN")
+  status                         String    @default("PRESENT_ON_TIME") // Legacy HR status + Folder 3 alignment
+  attendanceStatus               String    @default("CLOCKED_IN") // NOT_CLOCKED_IN, CLOCKED_IN, PENDING_VERIFICATION, LATE, BYPASSED, CLOCKED_OUT, MISSED_CLOCK_OUT, APPROVED_CORRECTION
+  dutyStartNote                  String?
+  officialReportingTime          String?
+  officialClosingTime            String?
+  hoursWorked                    Float     @default(0.0)
+  dutyDurationMinutes            Int?
+  bypassedAt                     DateTime?
+  bypassReason                   String?
+  hadBypassEarlierToday          Boolean   @default(false)
+  missedClockOutFlaggedAt        DateTime?
+  correctionReason               String?
+  correctedBy                    String?
+  correctedAt                    DateTime?
+  originalStatusBeforeCorrection String?
+  originalClockInTime            String?
+  originalClockOutTime           String?
+  verifiedBy                     String?
 
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
+  createdAt                      DateTime  @default(now())
+  updatedAt                      DateTime  @updatedAt
 
   @@index([attendanceNumber])
+  @@index([hospitalId])
   @@index([staffId])
   @@index([department])
   @@index([clockInDate])
+  @@index([attendanceStatus])
 }
 
 model StaffLeaveRequest {
@@ -4328,6 +4349,13 @@ model AttendancePolicyConfiguration {
   allowManualOverride        Boolean  @default(true)
   allowOfflineExceptionQueue Boolean  @default(true)
   retentionDays              Int      @default(365)
+  officialReportingTime      String   @default("07:30")
+  officialClosingTime        String   @default("17:00")
+  lateArrivalGraceMinutes    Int      @default(15)
+  clockOutGraceMinutes       Int      @default(30)
+  clockOutReminderEnabled    Boolean  @default(true)
+  requirePostLoginGate       Boolean  @default(true)
+  institutionTimezone        String   @default("UTC")
   updatedBy                  String?
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @updatedAt

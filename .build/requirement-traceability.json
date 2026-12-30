@@ -1333,8 +1333,34 @@
         "Frontend/tests/pwa.install.test.js",
         "Backend/tests/phase53.folder2_pwa_headers_and_production_data.test.js"
       ]
+    },
+    {
+      "id": "REQ-F3-CLOCK-ENGINE-COMPLETE-001",
+      "blueprintSection": "Folder 3 Pages 1-24 — Duty Schedule, Post-Login Clock-In/Bypass Gate, Admin Alerts, Scheduled Missed Clock-Out Job, Offline Pending Queue, Live 8-Status Register, Reports & Authorized Corrections",
+      "feature": "Complete institutional duty schedule policy (officialReportingTime, officialClosingTime, late/clock-out grace), post-login StaffReportingClockInGate with auto-GPS, exact Page 19 outside-workplace wording, auto-camera & Bypass (Not Marked Present + Admin SystemNotification + preserved bypass history after later clock-in), closing-time Clock-Out Reminder, 15m scheduled MISSED_CLOCK_OUT sweep in server.js (never fabricating departure time + Admin alert), offline PENDING_VERIFICATION queue, live 8-status Admin Register with photo/GPS evidence & authorized APPROVED_CORRECTION preserving original history, and Daily/Weekly/Monthly reports + CSV export",
+      "phase": "FOLDER_3_PHASE_3_3",
+      "implementationStatus": "COMPLETE",
+      "status": "Verified",
+      "files": [
+        "Backend/prisma/schema.prisma",
+        "enterprise-framework/gbs-attendance-security/duty-schedule.engine.js",
+        "enterprise-framework/gbs-attendance-security/index.js",
+        "Backend/src/modules/attendance-security/attendance-security.service.js",
+        "Backend/src/modules/attendance-security/attendance-security.controller.js",
+        "Backend/src/modules/attendance-security/attendance-security.routes.js",
+        "Backend/src/server.js",
+        "Frontend/src/services/api.service.js",
+        "Frontend/src/utils/attendanceSecurity.helpers.js",
+        "Frontend/src/components/StaffReportingClockInGate.jsx",
+        "Frontend/src/components/AttendanceSecurityPanel.jsx",
+        "Frontend/src/App.jsx",
+        "Frontend/src/i18n/phraseCatalog.js",
+        "Backend/tests/phase54.folder3_duty_schedule_bypass_missed_clockout_reports.test.js",
+        "Frontend/tests/attendance.security.test.js",
+        "Frontend/tests/smoke.roles-and-dashboards.test.js"
+      ]
     }
   ],
-  "lastUpdated": "2026-12-30T00:43:47.681Z",
-  "trackedEntriesCount": 89
+  "lastUpdated": "2026-12-30T01:17:00.000Z",
+  "trackedEntriesCount": 90
 }

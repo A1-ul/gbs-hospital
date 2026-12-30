@@ -31,6 +31,8 @@ router.get("/my-status", authorizeRoles(...STAFF_ROLES), controller.getMyStatus)
 router.post("/authorize-capture", authorizeRoles(...STAFF_ROLES), controller.authorizeCapture);
 router.post("/clock-in", authorizeRoles(...STAFF_ROLES), controller.submitClockIn);
 router.post("/clock-out", authorizeRoles(...STAFF_ROLES), controller.submitClockOut);
+router.post("/bypass", authorizeRoles(...STAFF_ROLES), controller.recordBypass);
+router.post("/offline-queue", authorizeRoles(...STAFF_ROLES), controller.submitOfflinePending);
 router.post("/exceptions", authorizeRoles(...STAFF_ROLES), controller.submitException);
 router.get("/exceptions/mine", authorizeRoles(...STAFF_ROLES), controller.getMyExceptions);
 
@@ -38,6 +40,10 @@ router.get("/exceptions/mine", authorizeRoles(...STAFF_ROLES), controller.getMyE
 // ORGANIZATION LOCATION, POLICY, ASSIGNMENTS & SECURITY MONITORING (ADMIN / HR)
 // ============================================================================
 router.get("/summary", authorizeRoles(...ATTENDANCE_ADMIN_ROLES), controller.getSummary);
+router.get("/register", authorizeRoles(...ATTENDANCE_ADMIN_ROLES), controller.getAdminRegister);
+router.get("/reports", authorizeRoles(...ATTENDANCE_ADMIN_ROLES), controller.getReports);
+router.patch("/records/:id/correct", authorizeRoles(...ATTENDANCE_ADMIN_ROLES), controller.correctRecord);
+router.post("/missed-clock-out/run", authorizeRoles(...ATTENDANCE_ADMIN_ROLES), controller.runMissedClockOutJob);
 
 router.get("/locations", authorizeRoles(...ATTENDANCE_ADMIN_ROLES), controller.listLocations);
 router.post("/locations", authorizeRoles(...ATTENDANCE_ADMIN_ROLES), controller.createLocation);

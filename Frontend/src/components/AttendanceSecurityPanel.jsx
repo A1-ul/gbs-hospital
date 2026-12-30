@@ -2,16 +2,19 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   MapPin, Camera, Shield, ShieldAlert, CheckCircle, Clock, Lock, Unlock,
   RefreshCw, Users, Settings, AlertTriangle, FileText, X, SwitchCamera,
-  Building2, PlusCircle, Trash2, ExternalLink, History
+  Building2, PlusCircle, Trash2, ExternalLink, History, Download, Eye, Edit3, BarChart3
 } from 'lucide-react';
 import { api, getClientDeviceFingerprint } from '../services/api.service';
 import {
   EXCEPTION_CATEGORIES,
+  CANONICAL_ATTENDANCE_STATUSES,
+  ATTENDANCE_STATUS_META,
   canManageAttendanceSecurity,
   isCameraCaptureUnlocked,
   getRemainingTokenSeconds,
   mapAttendanceErrorToUserMessage,
-  formatVerificationMethodLabel
+  formatVerificationMethodLabel,
+  formatDutyDuration
 } from '../utils/attendanceSecurity.helpers';
 
 function resolveSessionUser(propUser) {
@@ -66,17 +69,40 @@ export default function AttendanceSecurityPanel({
   const effectiveRole = currentRole || activeUser?.role || '';
   const isAdminManager = canManageAttendanceSecurity(effectiveRole);
 
-  const [activeSubTab, setActiveSubTab] = useState('CLOCK'); // 'CLOCK' | 'LOCATIONS' | 'POLICY_ASSIGN' | 'MONITORING'
+  const [activeSubTab, setActiveSubTab] = useState('CLOCK'); // 'CLOCK' | 'REGISTER' | 'LOCATIONS' | 'POLICY_ASSIGN' | 'MONITORING'
   const [loading, setLoading] = useState(false);
   const [statusData, setStatusData] = useState(null);
   const [myExceptions, setMyExceptions] = useState([]);
 
   // Staff Clock-In / Clock-Out Live State
   const [selectedAction, setSelectedAction] = useState('CLOCK_IN');
+  const [dutyStartNote, setDutyStartNote] = useState('');
   const [gpsReading, setGpsReading] = useState(null);
   const [verifyingGps, setVerifyingGps] = useState(false);
   const [captureSession, setCaptureSession] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [submittingBypass, setSubmittingBypass] = useState(false);
+
+  // Admin Live 8-Status Register, Reports & Correction State
+  const [registerData, setRegisterData] = useState(null);
+  const [registerFilters, setRegisterFilters] = useState({
+    date: new Date().toISOString().slice(0, 10),
+    status: 'ALL',
+    search: '',
+    department: 'ALL',
+    locationId: 'ALL'
+  });
+  const [reportPeriod, setReportPeriod] = useState('daily');
+  const [reportData, setReportData] = useState(null);
+  const [runningMissedSweep, setRunningMissedSweep] = useState(false);
+  const [evidenceRow, setEvidenceRow] = useState(null);
+  const [correctingRow, setCorrectingRow] = useState(null);
+  const [correctionForm, setCorrectionForm] = useState({
+    clockInTime: '',
+    clockOutTime: '',
+    correctionReason: ''
+  });
+  const [savingCorrection, setSavingCorrection] = useState(false);
 
   // Live Camera Stream State (Strictly locked until captureSession token is active)
   const videoRef = useRef(null);
@@ -182,6 +208,38 @@ export default function AttendanceSecurityPanel({
     }
   }, [activeUser?.id]);
 
+  const loadRegisterAndReports = useCallback(
+    async (overrideFilters = null, overridePeriod = null) => {
+      if (!isAdminManager) return;
+      const f = overrideFilters || registerFilters;
+      const p = overridePeriod || reportPeriod;
+      try {
+        const [regRes, repRes] = await Promise.all([
+          api
+            .getAdminAttendanceRegister({
+              date: f.date,
+              status: f.status !== 'ALL' ? f.status : undefined,
+              search: f.search || undefined,
+              department: f.department !== 'ALL' ? f.department : undefined,
+              locationId: f.locationId !== 'ALL' ? f.locationId : undefined
+            })
+            .catch(() => null),
+          api
+            .getAttendanceReports({
+              period: p,
+              date: f.date,
+              department: f.department !== 'ALL' ? f.department : undefined,
+              locationId: f.locationId !== 'ALL' ? f.locationId : undefined
+            })
+            .catch(() => null)
+        ]);
+        if (regRes) setRegisterData(regRes);
+        if (repRes) setReportData(repRes);
+      } catch (_e) {}
+    },
+    [isAdminManager, registerFilters, reportPeriod]
+  );
+
   // Load Admin / HR Governance Data
   const loadAdminData = useCallback(async () => {
     if (!isAdminManager) return;
@@ -205,8 +263,9 @@ export default function AttendanceSecurityPanel({
       setAdminExceptions(Array.isArray(excRes) ? excRes : []);
       const uList = Array.isArray(usersRes) ? usersRes : (usersRes?.users || []);
       setStaffDirectory(uList.filter((u) => (u.role?.name || u.role) !== 'PATIENT'));
+      await loadRegisterAndReports();
     } catch (_e) { }
-  }, [isAdminManager]);
+  }, [isAdminManager, loadRegisterAndReports]);
 
   useEffect(() => {
     if (mode === 'modal' && !isOpen) {
@@ -391,7 +450,8 @@ export default function AttendanceSecurityPanel({
         accuracyMeters: submitCoords?.accuracyMeters,
         readingTimestamp: submitCoords?.readingTimestamp || new Date().toISOString(),
         deviceFingerprint: getClientDeviceFingerprint(),
-        department: activeUser?.role || effectiveRole || 'GENERAL'
+        department: activeUser?.role || effectiveRole || 'GENERAL',
+        dutyStartNote: dutyStartNote.trim() || undefined
       };
 
       const res = captureSession.actionType === 'CLOCK_OUT'
@@ -399,6 +459,7 @@ export default function AttendanceSecurityPanel({
         : await api.submitVerifiedClockIn(payload);
 
       resetCaptureFlow();
+      setDutyStartNote('');
       setSuccessBanner(
         `${res.actionType === 'CLOCK_OUT' ? 'Clock-Out' : 'Clock-In'} verified at ${res.verification?.locationName} (${res.attendance?.attendanceNumber}).`
       );
@@ -410,6 +471,139 @@ export default function AttendanceSecurityPanel({
     } finally {
       setSubmittingAttendance(false);
     }
+  };
+
+  const handlePanelBypass = async () => {
+    setErrorBanner('');
+    setSuccessBanner('');
+    setSubmittingBypass(true);
+    try {
+      const res = await api.recordAttendanceBypass({
+        department: activeUser?.role || effectiveRole || 'GENERAL',
+        dutyStartNote: dutyStartNote.trim() || undefined,
+        latitude: gpsReading?.latitude,
+        longitude: gpsReading?.longitude,
+        accuracyMeters: gpsReading?.accuracyMeters,
+        deviceFingerprint: getClientDeviceFingerprint()
+      });
+      setSuccessBanner(
+        `Bypass recorded (${res.attendance?.attendanceNumber}). You are NOT marked present and your Hospital Administrator has been alerted.`
+      );
+      await loadStaffStatus();
+      if (isAdminManager) await loadAdminData();
+      if (typeof onAttendanceUpdated === 'function') onAttendanceUpdated();
+    } catch (err) {
+      setErrorBanner(mapAttendanceErrorToUserMessage(err));
+    } finally {
+      setSubmittingBypass(false);
+    }
+  };
+
+  const handleRunMissedClockOutSweep = async () => {
+    setErrorBanner('');
+    setSuccessBanner('');
+    setRunningMissedSweep(true);
+    try {
+      const res = await api.runMissedClockOutSweep({});
+      setSuccessBanner(
+        `Missed Clock-Out sweep completed: evaluated ${res.evaluatedCount} open shift(s), flagged ${res.flaggedCount} as MISSED_CLOCK_OUT.`
+      );
+      await loadAdminData();
+    } catch (err) {
+      setErrorBanner(mapAttendanceErrorToUserMessage(err));
+    } finally {
+      setRunningMissedSweep(false);
+    }
+  };
+
+  const handleSubmitRecordCorrection = async (e) => {
+    e.preventDefault();
+    if (!correctingRow) return;
+    setErrorBanner('');
+    setSuccessBanner('');
+    setSavingCorrection(true);
+    try {
+      const updated = await api.correctAttendanceRecord(correctingRow.id, {
+        clockInTime: correctionForm.clockInTime || undefined,
+        clockOutTime: correctionForm.clockOutTime || undefined,
+        correctionReason: correctionForm.correctionReason.trim()
+      });
+      setSuccessBanner(
+        `Record ${updated.attendanceNumber} updated to APPROVED_CORRECTION with original history preserved.`
+      );
+      setCorrectingRow(null);
+      setCorrectionForm({ clockInTime: '', clockOutTime: '', correctionReason: '' });
+      await loadAdminData();
+    } catch (err) {
+      setErrorBanner(mapAttendanceErrorToUserMessage(err));
+    } finally {
+      setSavingCorrection(false);
+    }
+  };
+
+  const handleExportRegisterCsv = () => {
+    const rows = registerData?.records || [];
+    if (rows.length === 0) return;
+    const headers = [
+      'Attendance Number', 'Staff Name', 'Role', 'Department', 'Workplace',
+      'Canonical Status', 'Clock-In', 'Clock-Out', 'Duty Duration (min)',
+      'Bypassed Earlier', 'Correction Reason', 'Corrected By'
+    ];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvLines = [
+      headers.map(escapeCsv).join(','),
+      ...rows.map((r) =>
+        [
+          r.attendanceNumber || 'N/A',
+          r.staffName,
+          r.staffRole,
+          r.department,
+          r.locationName,
+          r.canonicalStatus,
+          r.clockInTime || '',
+          r.clockOutTime || (r.canonicalStatus === 'MISSED_CLOCK_OUT' ? 'NOT CLOCKED OUT' : ''),
+          r.dutyDurationMinutes ?? '',
+          r.hadBypassEarlierToday ? 'YES' : 'NO',
+          r.correctionReason || '',
+          r.correctedBy || ''
+        ].map(escapeCsv).join(',')
+      )
+    ];
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gbs-attendance-register-${registerFilters.date || 'live'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportReportCsv = () => {
+    const staffRows = reportData?.staffSummary || [];
+    if (staffRows.length === 0) return;
+    const headers = [
+      'Staff Name', 'Role', 'Department', 'Total Entries', 'Clocked In/Out',
+      'Late Arrivals', 'Bypasses', 'Missed Clock-Outs', 'Approved Corrections',
+      'Pending Verifications', 'Total Hours Worked'
+    ];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvLines = [
+      headers.map(escapeCsv).join(','),
+      ...staffRows.map((s) =>
+        [
+          s.staffName, s.staffRole, s.department, s.totalEntries, s.clockedInOrOut,
+          s.lateArrivals, s.bypasses, s.missedClockOuts, s.approvedCorrections,
+          s.pendingVerifications, s.totalHoursWorked
+        ].map(escapeCsv).join(',')
+      )
+    ];
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gbs-attendance-report-${reportPeriod}-${registerFilters.date || 'live'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   // Staff Controlled Exception Submission
@@ -546,7 +740,15 @@ export default function AttendanceSecurityPanel({
         requireSubmitTimeRecheck: Boolean(policy.requireSubmitTimeRecheck),
         tokenTtlSeconds: Number(policy.tokenTtlSeconds),
         allowManualOverride: Boolean(policy.allowManualOverride),
-        retentionDays: Number(policy.retentionDays)
+        allowOfflineExceptionQueue: Boolean(policy.allowOfflineExceptionQueue),
+        retentionDays: Number(policy.retentionDays),
+        officialReportingTime: policy.officialReportingTime || '07:30',
+        officialClosingTime: policy.officialClosingTime || '17:00',
+        lateArrivalGraceMinutes: Number(policy.lateArrivalGraceMinutes ?? 15),
+        clockOutGraceMinutes: Number(policy.clockOutGraceMinutes ?? 30),
+        clockOutReminderEnabled: Boolean(policy.clockOutReminderEnabled !== false),
+        requirePostLoginGate: Boolean(policy.requirePostLoginGate !== false),
+        institutionTimezone: policy.institutionTimezone || 'UTC'
       });
       setPolicy(updated);
       setSuccessBanner('Organization attendance security policy updated.');
@@ -671,11 +873,22 @@ export default function AttendanceSecurityPanel({
           <>
             <button
               type="button"
+              onClick={() => {
+                setActiveSubTab('REGISTER');
+                loadRegisterAndReports();
+              }}
+              className={activeSubTab === 'REGISTER' ? 'btn-gold' : 'btn-outline-gold'}
+              style={{ fontSize: '0.78rem', padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <BarChart3 size={14} /> 2. Live Register &amp; Reports ({registerData?.count ?? 0})
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveSubTab('LOCATIONS')}
               className={activeSubTab === 'LOCATIONS' ? 'btn-gold' : 'btn-outline-gold'}
               style={{ fontSize: '0.78rem', padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              <Building2 size={14} /> 2. Workplace Geofences ({locations.length})
+              <Building2 size={14} /> 3. Workplace Geofences ({locations.length})
             </button>
             <button
               type="button"
@@ -683,7 +896,7 @@ export default function AttendanceSecurityPanel({
               className={activeSubTab === 'POLICY_ASSIGN' ? 'btn-gold' : 'btn-outline-gold'}
               style={{ fontSize: '0.78rem', padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              <Settings size={14} /> 3. Branch Assignments &amp; Security Policy
+              <Settings size={14} /> 4. Duty Schedule, Branches &amp; Policy
             </button>
             <button
               type="button"
@@ -691,7 +904,7 @@ export default function AttendanceSecurityPanel({
               className={activeSubTab === 'MONITORING' ? 'btn-gold' : 'btn-outline-gold'}
               style={{ fontSize: '0.78rem', padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              <ShieldAlert size={14} /> 4. Security Audit &amp; Exceptions ({adminSummary?.pendingExceptions ?? 0} Pending)
+              <ShieldAlert size={14} /> 5. Security Audit &amp; Exceptions ({adminSummary?.pendingExceptions ?? 0} Pending)
             </button>
           </>
         )}
@@ -787,16 +1000,43 @@ export default function AttendanceSecurityPanel({
                     Staff: <strong>{statusData?.employee?.name || `${activeUser?.firstName || ''} ${activeUser?.lastName || ''}`.trim()}</strong> ({effectiveRole})
                   </div>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+                    {(() => {
+                      const stKey = statusData?.todayStatus?.canonicalStatus || 'NOT_CLOCKED_IN';
+                      const stMeta = ATTENDANCE_STATUS_META[stKey] || ATTENDANCE_STATUS_META.NOT_CLOCKED_IN;
+                      return (
+                        <span className="badge" style={{ background: stMeta.bg, color: stMeta.color }}>
+                          Status: {stMeta.label}
+                        </span>
+                      );
+                    })()}
+                    <span className="badge" style={{ background: 'rgba(194,155,79,0.18)', color: '#E7CF88' }}>
+                      Duty: {statusData?.dutySchedule?.officialReportingTime || '07:30'} – {statusData?.dutySchedule?.officialClosingTime || '17:00'}
+                    </span>
+                    {statusData?.todayStatus?.dutyDurationMinutes > 0 && (
+                      <span className="badge" style={{ background: 'rgba(56,189,248,0.16)', color: '#7dd3fc' }}>
+                        Duration: {formatDutyDuration(statusData.todayStatus.dutyDurationMinutes)}
+                      </span>
+                    )}
                     <span className="badge" style={{ background: 'rgba(16,185,129,0.16)', color: '#6ee7b7' }}>
                       Geofence: {statusData?.policy?.enforceGeofence !== false ? 'REQUIRED' : 'ADVISORY'}
                     </span>
                     <span className="badge" style={{ background: 'rgba(56,189,248,0.16)', color: '#7dd3fc' }}>
-                      GPS Accuracy ≤ {statusData?.policy?.maxAccuracyMeters ?? 50}m
-                    </span>
-                    <span className="badge" style={{ background: 'rgba(194,155,79,0.18)', color: '#E7CF88' }}>
-                      Live Camera: {statusData?.policy?.requireLiveCamera !== false ? 'REQUIRED' : 'OPTIONAL'}
+                      GPS ≤ {statusData?.policy?.maxAccuracyMeters ?? 50}m
                     </span>
                   </div>
+                  {!statusData?.todayStatus?.isClockedIn && !statusData?.todayStatus?.hasCompletedShiftToday && !statusData?.todayStatus?.bypassedToday && (
+                    <div style={{ marginTop: '10px' }}>
+                      <button
+                        type="button"
+                        disabled={submittingBypass}
+                        onClick={handlePanelBypass}
+                        className="btn-outline-gold"
+                        style={{ padding: '5px 10px', fontSize: '0.72rem', borderColor: '#f87171', color: '#fecaca' }}
+                      >
+                        {submittingBypass ? 'Recording Bypass...' : 'Bypass (Not Marked Present — Alerts Admin)'}
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -876,6 +1116,21 @@ export default function AttendanceSecurityPanel({
                   Clock Out (End Shift)
                 </button>
               </div>
+
+              {selectedAction === 'CLOCK_IN' && (
+                <div style={{ marginBottom: '10px' }}>
+                  <label style={{ display: 'block', fontSize: '0.72rem', color: '#BAA479', marginBottom: '3px' }}>
+                    Optional Duty Start Note / Unit Assignment
+                  </label>
+                  <input
+                    type="text"
+                    value={dutyStartNote}
+                    onChange={(e) => setDutyStartNote(e.target.value)}
+                    placeholder="e.g. Surgical Ward Morning Shift"
+                    style={{ width: '100%', padding: '7px 9px', fontSize: '0.78rem' }}
+                  />
+                </div>
+              )}
 
               <button
                 type="button"
@@ -1177,7 +1432,446 @@ export default function AttendanceSecurityPanel({
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 2: ADMIN / HR WORKPLACE GEOFENCE LOCATIONS                        */}
+      {/* TAB 2 (ADMIN): LIVE 8-STATUS ATTENDANCE REGISTER & DAILY/WEEKLY/MONTHLY REPORTS */}
+      {/* ===================================================================== */}
+      {activeSubTab === 'REGISTER' && isAdminManager && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* All 8 Canonical Status KPI Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px' }}>
+            {CANONICAL_ATTENDANCE_STATUSES.map((stKey) => {
+              const meta = ATTENDANCE_STATUS_META[stKey];
+              const countVal = registerData?.statusCounts?.[stKey] ?? 0;
+              const isActiveFilter = registerFilters.status === stKey;
+              return (
+                <button
+                  key={stKey}
+                  type="button"
+                  onClick={() => {
+                    const next = { ...registerFilters, status: isActiveFilter ? 'ALL' : stKey };
+                    setRegisterFilters(next);
+                    loadRegisterAndReports(next, reportPeriod);
+                  }}
+                  style={{
+                    padding: '10px 8px',
+                    borderRadius: '8px',
+                    background: isActiveFilter ? meta.bg : 'rgba(6,14,28,0.82)',
+                    border: isActiveFilter ? `1px solid ${meta.color}` : '1px solid rgba(194,155,79,0.24)',
+                    textAlign: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: meta.color, fontFamily: 'var(--font-mono)' }}>
+                    {countVal}
+                  </div>
+                  <div style={{ fontSize: '0.64rem', color: '#e2e8f0', textTransform: 'uppercase', marginTop: '2px' }}>
+                    {meta.label}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Register Filter Controls & Actions */}
+          <div
+            style={{
+              padding: '12px',
+              borderRadius: '10px',
+              background: 'rgba(6,14,28,0.8)',
+              border: '1px solid rgba(194,155,79,0.3)',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gap: '8px',
+              alignItems: 'end'
+            }}
+          >
+            <div>
+              <label style={{ display: 'block', fontSize: '0.7rem', color: '#BAA479', marginBottom: '3px' }}>Date</label>
+              <input
+                type="date"
+                value={registerFilters.date}
+                onChange={(e) => {
+                  const next = { ...registerFilters, date: e.target.value };
+                  setRegisterFilters(next);
+                  loadRegisterAndReports(next, reportPeriod);
+                }}
+                style={{ width: '100%', padding: '6px' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.7rem', color: '#BAA479', marginBottom: '3px' }}>Staff Name / Code</label>
+              <input
+                type="text"
+                value={registerFilters.search}
+                onChange={(e) => setRegisterFilters((p) => ({ ...p, search: e.target.value }))}
+                placeholder="Search staff..."
+                style={{ width: '100%', padding: '6px' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.7rem', color: '#BAA479', marginBottom: '3px' }}>Status</label>
+              <select
+                value={registerFilters.status}
+                onChange={(e) => {
+                  const next = { ...registerFilters, status: e.target.value };
+                  setRegisterFilters(next);
+                  loadRegisterAndReports(next, reportPeriod);
+                }}
+                style={{ width: '100%', padding: '6px' }}
+              >
+                <option value="ALL">All 8 Statuses</option>
+                {CANONICAL_ATTENDANCE_STATUSES.map((st) => (
+                  <option key={st} value={st}>{ATTENDANCE_STATUS_META[st].label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.7rem', color: '#BAA479', marginBottom: '3px' }}>Workplace Zone</label>
+              <select
+                value={registerFilters.locationId}
+                onChange={(e) => {
+                  const next = { ...registerFilters, locationId: e.target.value };
+                  setRegisterFilters(next);
+                  loadRegisterAndReports(next, reportPeriod);
+                }}
+                style={{ width: '100%', padding: '6px' }}
+              >
+                <option value="ALL">All Workplaces</option>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id}>{l.name}</option>
+                ))}
+              </select>
+            </div>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => loadRegisterAndReports(registerFilters, reportPeriod)}
+                className="btn-gold"
+                style={{ padding: '7px 10px', fontSize: '0.74rem' }}
+              >
+                Apply
+              </button>
+              <button
+                type="button"
+                onClick={handleExportRegisterCsv}
+                className="btn-outline-gold"
+                style={{ padding: '7px 10px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              >
+                <Download size={13} /> CSV
+              </button>
+            </div>
+            <div>
+              <button
+                type="button"
+                disabled={runningMissedSweep}
+                onClick={handleRunMissedClockOutSweep}
+                className="btn-outline-gold"
+                style={{ width: '100%', padding: '7px 10px', fontSize: '0.73rem', borderColor: '#f87171', color: '#fecaca' }}
+              >
+                {runningMissedSweep ? 'Scanning...' : 'Run Missed Clock-Out Check'}
+              </button>
+            </div>
+          </div>
+
+          {/* Live Staff Attendance Register Table */}
+          <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(6,14,28,0.8)', border: '1px solid rgba(194,155,79,0.28)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+              <h4 style={{ margin: 0, fontSize: '0.9rem', color: '#E7CF88' }}>
+                Live Attendance Register ({registerData?.count ?? 0} Rows • Duty: {registerData?.dutySchedule?.officialReportingTime || '07:30'}–{registerData?.dutySchedule?.officialClosingTime || '17:00'})
+              </h4>
+            </div>
+            <div style={{ overflowX: 'auto', maxHeight: '340px' }}>
+              <table className="data-table" style={{ fontSize: '0.74rem' }}>
+                <thead>
+                  <tr>
+                    <th>Staff Member</th>
+                    <th>Role / Dept</th>
+                    <th>Workplace</th>
+                    <th>Status</th>
+                    <th>Clock-In</th>
+                    <th>Clock-Out</th>
+                    <th>Duration</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(!registerData?.records || registerData.records.length === 0) ? (
+                    <tr>
+                      <td colSpan={8} style={{ textAlign: 'center', padding: '16px', color: '#BAA479' }}>
+                        No attendance register entries match the selected filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    registerData.records.map((row) => {
+                      const stMeta = ATTENDANCE_STATUS_META[row.canonicalStatus] || ATTENDANCE_STATUS_META.NOT_CLOCKED_IN;
+                      const isRealRecord = Boolean(row.attendanceNumber);
+                      return (
+                        <tr key={row.id}>
+                          <td>
+                            <strong style={{ color: '#fff' }}>{row.staffName}</strong>
+                            {row.attendanceNumber && (
+                              <div style={{ fontSize: '0.67rem', color: '#BAA479', fontFamily: 'var(--font-mono)' }}>
+                                {row.attendanceNumber}
+                              </div>
+                            )}
+                            {row.hadBypassEarlierToday && row.canonicalStatus !== 'BYPASSED' && (
+                              <span className="badge" style={{ marginTop: '2px', background: 'rgba(239,68,68,0.2)', color: '#fca5a5', fontSize: '0.62rem' }}>
+                                Bypassed Earlier Today
+                              </span>
+                            )}
+                          </td>
+                          <td>{row.staffRole}</td>
+                          <td>
+                            {row.locationName}
+                            {row.dutyStartNote && (
+                              <div style={{ fontSize: '0.68rem', color: '#cbd5e1' }}>Note: {row.dutyStartNote}</div>
+                            )}
+                          </td>
+                          <td>
+                            <span className="badge" style={{ background: stMeta.bg, color: stMeta.color }}>
+                              {stMeta.label}
+                            </span>
+                            {row.originalStatusBeforeCorrection && (
+                              <div style={{ fontSize: '0.65rem', color: '#d8b4fe', marginTop: '2px' }}>
+                                Original: {row.originalStatusBeforeCorrection}
+                              </div>
+                            )}
+                          </td>
+                          <td style={{ fontFamily: 'var(--font-mono)' }}>{row.clockInTime || '—'}</td>
+                          <td style={{ fontFamily: 'var(--font-mono)' }}>
+                            {row.clockOutTime ? (
+                              row.clockOutTime
+                            ) : row.canonicalStatus === 'MISSED_CLOCK_OUT' ? (
+                              <span style={{ color: '#fca5a5', fontWeight: 700 }}>Not Clocked Out</span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td>{formatDutyDuration(row.dutyDurationMinutes)}</td>
+                          <td>
+                            <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                              {row.verifications?.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEvidenceRow(row)}
+                                  className="btn-outline-gold"
+                                  style={{ padding: '3px 7px', fontSize: '0.68rem', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                                >
+                                  <Eye size={11} /> Evidence
+                                </button>
+                              )}
+                              {isRealRecord && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCorrectingRow(row);
+                                    setCorrectionForm({
+                                      clockInTime: row.clockInTime && row.clockInTime !== '--:--' ? row.clockInTime : '',
+                                      clockOutTime: row.clockOutTime || '',
+                                      correctionReason: ''
+                                    });
+                                  }}
+                                  className="btn-outline-gold"
+                                  style={{ padding: '3px 7px', fontSize: '0.68rem', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                                >
+                                  <Edit3 size={11} /> Amend
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Inline Evidence Preview Drawer */}
+            {evidenceRow && (
+              <div style={{ marginTop: '12px', padding: '12px', borderRadius: '8px', background: 'rgba(15,27,49,0.9)', border: '1px solid #C29B4F' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <strong style={{ color: '#E7CF88', fontSize: '0.84rem' }}>
+                    Workplace Evidence — {evidenceRow.staffName} ({evidenceRow.attendanceNumber})
+                  </strong>
+                  <button type="button" onClick={() => setEvidenceRow(null)} className="btn-outline-gold" style={{ padding: '3px 8px', fontSize: '0.7rem' }}>
+                    Close
+                  </button>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                  {evidenceRow.verifications.map((v) => (
+                    <div key={v.id} style={{ padding: '10px', borderRadius: '8px', background: 'rgba(6,14,28,0.8)', border: '1px solid rgba(194,155,79,0.25)', fontSize: '0.73rem' }}>
+                      <div style={{ fontWeight: 700, color: '#fff' }}>{v.actionType} • {formatVerificationMethodLabel(v.verificationMethod)}</div>
+                      <div style={{ color: '#BAA479' }}>{new Date(v.serverTimestamp).toLocaleString()}</div>
+                      {v.submitLatitude !== null && v.submitLongitude !== null && (
+                        <div style={{ fontFamily: 'var(--font-mono)', marginTop: '4px', color: '#7dd3fc' }}>
+                          GPS: {Number(v.submitLatitude).toFixed(5)}, {Number(v.submitLongitude).toFixed(5)} ({v.submitDistanceMeters ?? '—'}m)
+                        </div>
+                      )}
+                      {v.photoProofData && (
+                        <img
+                          src={v.photoProofData}
+                          alt={`Verified attendance evidence for ${evidenceRow.staffName}`}
+                          style={{ width: '100%', maxHeight: '160px', objectFit: 'cover', borderRadius: '6px', marginTop: '6px', border: '1px solid #10b981' }}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Inline Authorized Correction Form (Preserves Original History) */}
+            {correctingRow && (
+              <form
+                onSubmit={handleSubmitRecordCorrection}
+                style={{ marginTop: '12px', padding: '12px', borderRadius: '8px', background: 'rgba(88,28,135,0.2)', border: '1px solid #a855f7', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px' }}
+              >
+                <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ color: '#e9d5ff', fontSize: '0.84rem' }}>
+                    Authorized Attendance Correction — {correctingRow.staffName} ({correctingRow.attendanceNumber}, Current: {correctingRow.canonicalStatus})
+                  </strong>
+                  <button type="button" onClick={() => setCorrectingRow(null)} className="btn-outline-gold" style={{ padding: '3px 8px', fontSize: '0.7rem' }}>
+                    Cancel
+                  </button>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.7rem', color: '#e9d5ff' }}>Corrected Clock-In (HH:MM)</label>
+                  <input
+                    type="time"
+                    value={correctionForm.clockInTime}
+                    onChange={(e) => setCorrectionForm((p) => ({ ...p, clockInTime: e.target.value }))}
+                    style={{ width: '100%', padding: '6px' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.7rem', color: '#e9d5ff' }}>Corrected Clock-Out (HH:MM)</label>
+                  <input
+                    type="time"
+                    value={correctionForm.clockOutTime}
+                    onChange={(e) => setCorrectionForm((p) => ({ ...p, clockOutTime: e.target.value }))}
+                    style={{ width: '100%', padding: '6px' }}
+                  />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ display: 'block', fontSize: '0.7rem', color: '#e9d5ff' }}>Mandatory Audit Reason (Minimum 6 Characters) *</label>
+                  <input
+                    required
+                    minLength={6}
+                    type="text"
+                    value={correctionForm.correctionReason}
+                    onChange={(e) => setCorrectionForm((p) => ({ ...p, correctionReason: e.target.value }))}
+                    placeholder="Explain reason for authorized correction (original status and timestamps remain preserved)"
+                    style={{ width: '100%', padding: '7px' }}
+                  />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <button type="submit" disabled={savingCorrection} className="btn-gold" style={{ padding: '7px 14px', fontSize: '0.78rem' }}>
+                    {savingCorrection ? 'Saving Correction...' : 'Approve & Save Correction (Retain History)'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* Daily / Weekly / Monthly Attendance Reports */}
+          <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(6,14,28,0.8)', border: '1px solid rgba(194,155,79,0.28)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+              <h4 style={{ margin: 0, fontSize: '0.9rem', color: '#E7CF88' }}>
+                Attendance Analytics Reports (Daily / Weekly / Monthly)
+              </h4>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {[
+                  ['daily', 'Daily Report'],
+                  ['weekly', 'Weekly Report'],
+                  ['monthly', 'Monthly Report']
+                ].map(([pKey, pLabel]) => (
+                  <button
+                    key={pKey}
+                    type="button"
+                    onClick={() => {
+                      setReportPeriod(pKey);
+                      loadRegisterAndReports(registerFilters, pKey);
+                    }}
+                    className={reportPeriod === pKey ? 'btn-gold' : 'btn-outline-gold'}
+                    style={{ padding: '5px 10px', fontSize: '0.74rem' }}
+                  >
+                    {pLabel}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleExportReportCsv}
+                  className="btn-outline-gold"
+                  style={{ padding: '5px 10px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                >
+                  <Download size={13} /> Export Report CSV
+                </button>
+              </div>
+            </div>
+
+            {reportData?.summary && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '8px', marginBottom: '12px' }}>
+                {[
+                  { label: 'Total Entries', val: reportData.summary.totalRecords, color: '#E7CF88' },
+                  { label: 'Punctuality Rate', val: `${reportData.summary.punctualityRatePct}%`, color: '#34d399' },
+                  { label: 'Recorded Hours', val: `${reportData.summary.totalHoursWorked}h`, color: '#38bdf8' },
+                  { label: 'Late Arrivals', val: reportData.summary.lateCount, color: '#fdba74' },
+                  { label: 'Bypasses', val: reportData.summary.statusCounts?.BYPASSED ?? 0, color: '#fca5a5' },
+                  { label: 'Missed Clock-Outs', val: reportData.summary.statusCounts?.MISSED_CLOCK_OUT ?? 0, color: '#f87171' },
+                  { label: 'Corrections', val: reportData.summary.statusCounts?.APPROVED_CORRECTION ?? 0, color: '#e9d5ff' }
+                ].map((m) => (
+                  <div key={m.label} style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(15,27,49,0.75)', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: m.color, fontFamily: 'var(--font-mono)' }}>{m.val}</div>
+                    <div style={{ fontSize: '0.66rem', color: '#BAA479', textTransform: 'uppercase' }}>{m.label}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div style={{ overflowX: 'auto', maxHeight: '220px' }}>
+              <table className="data-table" style={{ fontSize: '0.73rem' }}>
+                <thead>
+                  <tr>
+                    <th>Staff Member</th>
+                    <th>Dept / Role</th>
+                    <th>Shifts</th>
+                    <th>Late</th>
+                    <th>Bypasses</th>
+                    <th>Missed Out</th>
+                    <th>Corrections</th>
+                    <th>Total Hours</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(!reportData?.staffSummary || reportData.staffSummary.length === 0) ? (
+                    <tr>
+                      <td colSpan={8} style={{ textAlign: 'center', color: '#BAA479', padding: '12px' }}>
+                        No attendance report entries found for this {reportPeriod} period.
+                      </td>
+                    </tr>
+                  ) : (
+                    reportData.staffSummary.map((s) => (
+                      <tr key={s.staffId}>
+                        <td style={{ fontWeight: 700, color: '#fff' }}>{s.staffName}</td>
+                        <td>{s.staffRole}</td>
+                        <td>{s.totalEntries}</td>
+                        <td style={{ color: s.lateArrivals > 0 ? '#fdba74' : '#cbd5e1' }}>{s.lateArrivals}</td>
+                        <td style={{ color: s.bypasses > 0 ? '#fca5a5' : '#cbd5e1' }}>{s.bypasses}</td>
+                        <td style={{ color: s.missedClockOuts > 0 ? '#f87171' : '#cbd5e1', fontWeight: s.missedClockOuts > 0 ? 700 : 400 }}>{s.missedClockOuts}</td>
+                        <td>{s.approvedCorrections}</td>
+                        <td style={{ fontFamily: 'var(--font-mono)', color: '#7dd3fc' }}>{s.totalHoursWorked}h</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 3: ADMIN / HR WORKPLACE GEOFENCE LOCATIONS                        */}
       {/* ===================================================================== */}
       {activeSubTab === 'LOCATIONS' && isAdminManager && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -1500,7 +2194,10 @@ export default function AttendanceSecurityPanel({
                   ['requireLiveCamera', 'Require Live Camera Picture Proof (Block Gallery)'],
                   ['detectMockLocations', 'Block Suspected Mock / Spoofed GPS Locations'],
                   ['requireSubmitTimeRecheck', 'Option B: Re-Verify Fresh GPS at Final Submit'],
-                  ['allowManualOverride', 'Allow Audited Exception Requests & Admin Override']
+                  ['requirePostLoginGate', 'Show Staff Reporting Clock-In / Bypass Gate After Login'],
+                  ['clockOutReminderEnabled', 'Send Automatic Closing-Time Clock-Out Reminder'],
+                  ['allowManualOverride', 'Allow Audited Exception Requests & Admin Override'],
+                  ['allowOfflineExceptionQueue', 'Allow Offline Attendance Queue (Strictly PENDING_VERIFICATION)']
                 ].map(([key, label]) => (
                   <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', color: '#F7F5EF' }}>
                     <input
@@ -1511,6 +2208,54 @@ export default function AttendanceSecurityPanel({
                     <span>{label}</span>
                   </label>
                 ))}
+
+                <div style={{ marginTop: '4px', padding: '10px', borderRadius: '8px', background: 'rgba(15,27,49,0.72)', border: '1px solid rgba(194,155,79,0.28)' }}>
+                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#E7CF88', marginBottom: '8px' }}>
+                    Official Institutional Duty Schedule &amp; Missed Clock-Out Rules
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#BAA479' }}>Official Reporting Time</label>
+                      <input
+                        type="time"
+                        value={policy.officialReportingTime || '07:30'}
+                        onChange={(e) => setPolicy((p) => ({ ...p, officialReportingTime: e.target.value }))}
+                        style={{ width: '100%', padding: '6px' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#BAA479' }}>Official Closing Time</label>
+                      <input
+                        type="time"
+                        value={policy.officialClosingTime || '17:00'}
+                        onChange={(e) => setPolicy((p) => ({ ...p, officialClosingTime: e.target.value }))}
+                        style={{ width: '100%', padding: '6px' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#BAA479' }}>Late Arrival Grace (min)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={240}
+                        value={policy.lateArrivalGraceMinutes ?? 15}
+                        onChange={(e) => setPolicy((p) => ({ ...p, lateArrivalGraceMinutes: e.target.value }))}
+                        style={{ width: '100%', padding: '6px' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.7rem', color: '#BAA479' }}>Clock-Out Grace (min)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={360}
+                        value={policy.clockOutGraceMinutes ?? 30}
+                        onChange={(e) => setPolicy((p) => ({ ...p, clockOutGraceMinutes: e.target.value }))}
+                        style={{ width: '100%', padding: '6px' }}
+                      />
+                    </div>
+                  </div>
+                </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '4px' }}>
                   <div>

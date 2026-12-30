@@ -13,6 +13,8 @@ import LiveMediaRoomModal from './components/LiveMediaRoomModal';
 import HospitalMembershipCardModal from './components/HospitalMembershipCardModal';
 import RolePresentationVoiceAssistant from './components/RolePresentationVoiceAssistant';
 import AttendanceSecurityPanel from './components/AttendanceSecurityPanel';
+import StaffReportingClockInGate from './components/StaffReportingClockInGate';
+import { shouldShowPostLoginAttendanceGate } from './utils/attendanceSecurity.helpers';
 
 const MODULE_BACKGROUND_MAP = {
   OVERVIEW: '/assets/images/hospital_hero_exterior.jpg',
@@ -270,6 +272,8 @@ export default function App() {
   const [showAllTabsModal, setShowAllTabsModal] = useState(false);
   const [showCallCenter, setShowCallCenter] = useState(false);
   const [showAttendanceModal, setShowAttendanceModal] = useState(false);
+  const [attendanceGateStatus, setAttendanceGateStatus] = useState(null);
+  const [clockOutReminderDismissed, setClockOutReminderDismissed] = useState(false);
   const [activeMediaSession, setActiveMediaSession] = useState(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [answeringCall, setAnsweringCall] = useState(false);
@@ -791,6 +795,45 @@ export default function App() {
     };
   }, []);
 
+  const refreshAttendanceGateStatus = async (userObj) => {
+    const targetUser = userObj || currentUser;
+    if (!targetUser || !targetUser.id) {
+      setAttendanceGateStatus(null);
+      return;
+    }
+    const roleUpper = String(targetUser.role || '').toUpperCase();
+    if (roleUpper === 'PATIENT' || roleUpper === 'DEVELOPER') {
+      setAttendanceGateStatus(null);
+      return;
+    }
+    try {
+      const statusRes = await api.getMyAttendanceSecurityStatus();
+      setAttendanceGateStatus(statusRes || null);
+    } catch (_e) {
+      // Do not trap user if status check fails transiently
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser || !currentUser.id) {
+      setAttendanceGateStatus(null);
+      setClockOutReminderDismissed(false);
+      return undefined;
+    }
+    const roleUpper = String(currentUser.role || '').toUpperCase();
+    if (roleUpper === 'PATIENT' || roleUpper === 'DEVELOPER') {
+      setAttendanceGateStatus(null);
+      return undefined;
+    }
+    refreshAttendanceGateStatus(currentUser);
+    // Periodically refresh server clock-out reminder state (every 2 minutes)
+    const reminderPoll = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      refreshAttendanceGateStatus(currentUser);
+    }, 120000);
+    return () => clearInterval(reminderPoll);
+  }, [currentUser?.id, currentUser?.role]);
+
   const handleLogout = async () => {
     try {
       await api.logout();
@@ -1100,6 +1143,53 @@ export default function App() {
 
       {/* Main Content Area */}
       <main data-scroll-container="main-workspace" style={{ position: 'relative', zIndex: 4, flex: 1, padding: '0 16px 68px', maxWidth: '1600px', margin: '0 auto', width: '100%' }}>
+        {/* Automatic Closing-Time Clock-Out Reminder Banner (Folder 3 Pages 18, 20-21) */}
+        {attendanceGateStatus?.todayStatus?.clockOutReminder?.due && !clockOutReminderDismissed && (
+          <div
+            role="status"
+            style={{
+              marginBottom: '12px',
+              padding: '12px 16px',
+              borderRadius: '10px',
+              background: 'linear-gradient(90deg, rgba(245,158,11,0.22), rgba(217,119,6,0.18))',
+              border: '1px solid #f59e0b',
+              color: '#fef3c7',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.84rem' }}>
+              <Clock size={18} style={{ color: '#fbbf24', flexShrink: 0 }} />
+              <div>
+                <strong style={{ color: '#fde68a' }}>Clock-Out Reminder:</strong> Official closing time (
+                <strong>{attendanceGateStatus.todayStatus.clockOutReminder.officialClosingTime}</strong>) has been reached.
+                Please complete your verified Clock-Out before the grace window expires to avoid a Missed Clock-Out flag.
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setShowAttendanceModal(true)}
+                className="btn-gold"
+                style={{ padding: '6px 14px', fontSize: '0.78rem', fontWeight: 700 }}
+              >
+                Clock Out Now
+              </button>
+              <button
+                type="button"
+                onClick={() => setClockOutReminderDismissed(true)}
+                className="btn-outline-gold"
+                style={{ padding: '6px 10px', fontSize: '0.74rem' }}
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Navigation Breadcrumb & Subsystem Category Switcher */}
         <div className="glass-panel" style={{ padding: '10px 14px', marginBottom: '12px', border: '1px solid var(--border-color)', background: 'rgba(8, 16, 32, 0.92)' }}>
           {/* Top Row: Subsystem Category Pills & Global Controls */}
@@ -1944,6 +2034,43 @@ export default function App() {
         isDemoSession={Boolean(currentUser?.isDemoSession)}
       />
 
+      {/* Post-Login Staff Reporting & Workplace Evidence Clock-In / Bypass Gate (Folder 3) */}
+      {shouldShowPostLoginAttendanceGate(currentUser, attendanceGateStatus) && (
+        <StaffReportingClockInGate
+          currentUser={currentUser}
+          facilityBranding={facilityBranding}
+          statusData={attendanceGateStatus}
+          onCompleted={() => {
+            refreshAttendanceGateStatus(currentUser);
+            if (typeof window !== 'undefined' && typeof window.gbsBrainNotify === 'function') {
+              window.gbsBrainNotify({
+                type: 'success',
+                method: 'ATTENDANCE',
+                title: 'Workplace Attendance Recorded',
+                message: 'Your verified workplace reporting attendance has been recorded.',
+                role: currentRole,
+                module: activeModule,
+                forceToast: true
+              });
+            }
+          }}
+          onBypassed={() => {
+            refreshAttendanceGateStatus(currentUser);
+            if (typeof window !== 'undefined' && typeof window.gbsBrainNotify === 'function') {
+              window.gbsBrainNotify({
+                type: 'warning',
+                method: 'ATTENDANCE',
+                title: 'Attendance Bypassed (Not Marked Present)',
+                message: 'Dashboard access granted without marking present. Administrator has been notified.',
+                role: currentRole,
+                module: activeModule,
+                forceToast: true
+              });
+            }
+          }}
+        />
+      )}
+
       {/* Geolocation-Restricted & Live Camera Staff Clock-In / Clock-Out Modal */}
       <AttendanceSecurityPanel
         mode="modal"
@@ -1951,6 +2078,7 @@ export default function App() {
         onClose={() => setShowAttendanceModal(false)}
         currentUser={currentUser}
         currentRole={currentRole}
+        onAttendanceUpdated={() => refreshAttendanceGateStatus(currentUser)}
       />
 
       {/* Central GBS System Feedback Brain */}

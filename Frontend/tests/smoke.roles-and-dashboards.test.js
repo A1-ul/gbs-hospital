@@ -669,3 +669,34 @@ test('29. Folder 2 Cross-Device Installable PWA: MainLoginPage Install App, auto
   const publicNames = walk(publicDir);
   assert.equal(publicNames.some((n) => n.includes('blueprint')), false, 'System blueprint image must NOT be bundled inside Frontend/public/');
 });
+
+test('30. Folder 3 Complete Attendance Engine: Post-Login Gate, Bypass Alert, Missed Clock-Out Scheduler & 8-Status Register/Reports', () => {
+  const gatePath = path.join(SRC_DIR, 'components', 'StaffReportingClockInGate.jsx');
+  assert.ok(fs.existsSync(gatePath), 'StaffReportingClockInGate.jsx must exist');
+  const gateSrc = fs.readFileSync(gatePath, 'utf8');
+  assert.ok(gateSrc.includes('Staff Reporting & Workplace Evidence Clock-In'), 'Gate must render canonical reporting heading');
+  assert.ok(gateSrc.includes('Submit Proof & Clock In') && gateSrc.includes('Bypass (Not Marked Present)'), 'Gate must expose Submit Proof & Clock In and Bypass controls');
+  assert.ok(gateSrc.includes('Retry Live Location') && gateSrc.includes('Bypass and Access Dashboard'), 'Gate must provide retry and bypass controls for outside-workplace handling');
+
+  const appSrc = fs.readFileSync(path.join(SRC_DIR, 'App.jsx'), 'utf8');
+  assert.ok(appSrc.includes('StaffReportingClockInGate') && appSrc.includes('shouldShowPostLoginAttendanceGate'), 'App.jsx must wire post-login StaffReportingClockInGate');
+  assert.ok(appSrc.includes('Clock-Out Reminder') && appSrc.includes('clockOutReminder'), 'App.jsx must display closing-time Clock-Out Reminder banner');
+
+  const panelSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'AttendanceSecurityPanel.jsx'), 'utf8');
+  assert.ok(panelSrc.includes('Live Attendance Register') && panelSrc.includes('Daily Report') && panelSrc.includes('Weekly Report') && panelSrc.includes('Monthly Report'), 'AttendanceSecurityPanel must expose 8-status Live Register and Daily/Weekly/Monthly reports');
+  assert.ok(panelSrc.includes('officialReportingTime') && panelSrc.includes('officialClosingTime') && panelSrc.includes('clockOutGraceMinutes'), 'AttendanceSecurityPanel must expose Admin duty schedule settings');
+
+  const apiSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'api.service.js'), 'utf8');
+  const routesSrc = fs.readFileSync(path.resolve(SRC_DIR, '..', '..', 'Backend', 'src', 'modules', 'attendance-security', 'attendance-security.routes.js'), 'utf8');
+  for (const endpoint of ['/bypass', '/offline-queue', '/register', '/reports', '/missed-clock-out/run']) {
+    assert.ok(routesSrc.includes(endpoint), `Backend attendance-security.routes.js must define ${endpoint}`);
+    assert.ok(apiSrc.includes(`/attendance-security${endpoint}`), `Frontend api.service.js must call /attendance-security${endpoint}`);
+  }
+  assert.ok(routesSrc.includes('/records/:id/correct') && apiSrc.includes('/correct'), 'Authorized record correction endpoint must match frontend and backend');
+
+  const serverSrc = fs.readFileSync(path.resolve(SRC_DIR, '..', '..', 'Backend', 'src', 'server.js'), 'utf8');
+  assert.ok(serverSrc.includes('runMissedClockOutSweep'), 'Backend server.js must schedule automatic Missed Clock-Out sweep');
+
+  const dutyEnginePath = path.resolve(SRC_DIR, '..', '..', 'enterprise-framework', 'gbs-attendance-security', 'duty-schedule.engine.js');
+  assert.ok(fs.existsSync(dutyEnginePath), 'Shared CommonJS duty-schedule.engine.js must exist in enterprise-framework');
+});

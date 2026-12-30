@@ -4,11 +4,35 @@
  * and role-scoped administration controls.
  */
 
+export const OUTSIDE_WORKPLACE_MESSAGE =
+  "Workplace location not verified. You are outside your institution's approved reporting location. Move to your assigned workplace and retry, or bypass attendance to access your dashboard without being marked present.";
+
+export const CANONICAL_ATTENDANCE_STATUSES = [
+  'NOT_CLOCKED_IN',
+  'CLOCKED_IN',
+  'PENDING_VERIFICATION',
+  'LATE',
+  'BYPASSED',
+  'CLOCKED_OUT',
+  'MISSED_CLOCK_OUT',
+  'APPROVED_CORRECTION'
+];
+
+export const ATTENDANCE_STATUS_META = {
+  NOT_CLOCKED_IN: { label: 'Not Clocked In', bg: 'rgba(100,116,139,0.22)', color: '#cbd5e1' },
+  CLOCKED_IN: { label: 'Clocked In', bg: 'rgba(16,185,129,0.2)', color: '#6ee7b7' },
+  PENDING_VERIFICATION: { label: 'Pending Verification', bg: 'rgba(245,158,11,0.22)', color: '#fde047' },
+  LATE: { label: 'Late Arrival', bg: 'rgba(249,115,22,0.24)', color: '#fdba74' },
+  BYPASSED: { label: 'Bypassed (Not Present)', bg: 'rgba(239,68,68,0.24)', color: '#fca5a5' },
+  CLOCKED_OUT: { label: 'Clocked Out', bg: 'rgba(56,189,248,0.2)', color: '#7dd3fc' },
+  MISSED_CLOCK_OUT: { label: 'Missed Clock-Out', bg: 'rgba(220,38,38,0.3)', color: '#fecaca' },
+  APPROVED_CORRECTION: { label: 'Approved Correction', bg: 'rgba(168,85,247,0.24)', color: '#e9d5ff' }
+};
+
 export const ATTENDANCE_ERROR_MESSAGES = {
   LOCATION_PERMISSION_DENIED:
     'Location access is required to clock in or clock out. Please enable location permissions for this site and try again.',
-  OUTSIDE_GEOFENCE:
-    'You are outside the authorized workplace location. Move inside the approved work zone to continue.',
+  OUTSIDE_GEOFENCE: OUTSIDE_WORKPLACE_MESSAGE,
   GPS_ACCURACY_FAILED:
     'Your GPS signal is too weak or inaccurate to verify your location. Move to an open area and try again.',
   STALE_LOCATION:
@@ -112,5 +136,24 @@ export function mapAttendanceErrorToUserMessage(err) {
 export function formatVerificationMethodLabel(method) {
   if (method === 'LIVE_GEOFENCE_CAMERA') return 'Live Geofence + Camera';
   if (method === 'ADMIN_OVERRIDE_EXCEPTION') return 'Admin Override (Exception)';
+  if (method === 'BYPASS_NOT_PRESENT') return 'Bypassed (Not Present)';
+  if (method === 'OFFLINE_PENDING_REVIEW') return 'Offline Queue (Pending Review)';
   return String(method || 'Unknown').replace(/_/g, ' ');
+}
+
+export function formatDutyDuration(minutes) {
+  const mins = Number(minutes);
+  if (!Number.isFinite(mins) || mins <= 0) return '—';
+  const h = Math.floor(mins / 60);
+  const m = Math.round(mins % 60);
+  if (h === 0) return `${m}m`;
+  return `${h}h ${String(m).padStart(2, '0')}m`;
+}
+
+export function shouldShowPostLoginAttendanceGate(user, statusData) {
+  if (!user || !user.id) return false;
+  const role = String(user.role || '').toUpperCase();
+  if (!role || role === 'PATIENT' || role === 'DEVELOPER') return false;
+  if (!statusData || !statusData.todayStatus) return false;
+  return Boolean(statusData.todayStatus.requiresPostLoginGate);
 }

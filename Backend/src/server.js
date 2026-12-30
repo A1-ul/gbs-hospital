@@ -70,6 +70,12 @@ const {
     =
     require("./modules/developer-control-center/developer-ops.service");
 
+const {
+    runMissedClockOutSweep
+}
+    =
+    require("./modules/attendance-security/attendance-security.service");
+
 
 
 
@@ -82,6 +88,8 @@ let shuttingDown = false;
 
 let trialSweepInterval = null;
 let trialSweepStartupTimer = null;
+let missedClockOutStartupTimer = null;
+let missedClockOutInterval = null;
 
 
 
@@ -162,7 +170,7 @@ function buildStartupBanner(meta = {}) {
         : "DEFERRED / RECONNECTING (Auto-retry enabled)";
 
     const schedulerLine = environment.NODE_ENV !== "test"
-        ? "ACTIVE (6h Trial Expiration & Health Sweep)"
+        ? "ACTIVE (6h Trial Sweep + 15m Missed Clock-Out Sweep)"
         : "STANDBY (Test Mode)";
 
     return `
@@ -496,6 +504,36 @@ async function start() {
                     if (typeof trialSweepInterval.unref === "function") {
                         trialSweepInterval.unref();
                     }
+
+                    const executeMissedClockOutSweep = async () => {
+                        try {
+                            const sweep = await runMissedClockOutSweep({
+                                actor: { id: null, role: "SYSTEM_SCHEDULER" }
+                            });
+                            if (sweep.flaggedCount > 0) {
+                                logger.info({
+                                    message: "Scheduled missed clock-out sweep completed",
+                                    evaluated: sweep.evaluatedCount,
+                                    flagged: sweep.flaggedCount
+                                });
+                            }
+                        } catch (mcErr) {
+                            logger.warn({
+                                message: "Scheduled missed clock-out sweep skipped",
+                                error: normalizeError(mcErr)
+                            });
+                        }
+                    };
+
+                    missedClockOutStartupTimer = setTimeout(executeMissedClockOutSweep, 45000);
+                    if (typeof missedClockOutStartupTimer.unref === "function") {
+                        missedClockOutStartupTimer.unref();
+                    }
+
+                    missedClockOutInterval = setInterval(executeMissedClockOutSweep, 15 * 60 * 1000);
+                    if (typeof missedClockOutInterval.unref === "function") {
+                        missedClockOutInterval.unref();
+                    }
                 }
 
 
@@ -595,6 +633,14 @@ async function shutdown(signal) {
         if (trialSweepInterval) {
             clearInterval(trialSweepInterval);
             trialSweepInterval = null;
+        }
+        if (missedClockOutStartupTimer) {
+            clearTimeout(missedClockOutStartupTimer);
+            missedClockOutStartupTimer = null;
+        }
+        if (missedClockOutInterval) {
+            clearInterval(missedClockOutInterval);
+            missedClockOutInterval = null;
         }
 
 

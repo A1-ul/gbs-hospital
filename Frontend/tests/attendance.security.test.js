@@ -1,13 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  OUTSIDE_WORKPLACE_MESSAGE,
+  CANONICAL_ATTENDANCE_STATUSES,
+  ATTENDANCE_STATUS_META,
   ATTENDANCE_ERROR_MESSAGES,
   EXCEPTION_CATEGORIES,
   canManageAttendanceSecurity,
   isCameraCaptureUnlocked,
   getRemainingTokenSeconds,
   mapAttendanceErrorToUserMessage,
-  formatVerificationMethodLabel
+  formatVerificationMethodLabel,
+  formatDutyDuration,
+  shouldShowPostLoginAttendanceGate
 } from '../src/utils/attendanceSecurity.helpers.js';
 
 test('Attendance Security Helpers — strict camera lock without valid server token or after expiry', () => {
@@ -77,4 +82,29 @@ test('Attendance Security Helpers — RBAC admin gating, exception categories & 
   assert.ok(EXCEPTION_CATEGORIES.length >= 7, 'All 7 controlled exception categories must be available');
   assert.strictEqual(formatVerificationMethodLabel('LIVE_GEOFENCE_CAMERA'), 'Live Geofence + Camera');
   assert.strictEqual(formatVerificationMethodLabel('ADMIN_OVERRIDE_EXCEPTION'), 'Admin Override (Exception)');
+  assert.strictEqual(formatVerificationMethodLabel('BYPASS_NOT_PRESENT'), 'Bypassed (Not Present)');
+  assert.strictEqual(formatVerificationMethodLabel('OFFLINE_PENDING_REVIEW'), 'Offline Queue (Pending Review)');
+});
+
+test('Attendance Security Helpers — Folder 3 exact Page 19 message, 8 canonical statuses, duration & post-login gate predicate', () => {
+  assert.ok(
+    OUTSIDE_WORKPLACE_MESSAGE.includes('Workplace location not verified') &&
+      OUTSIDE_WORKPLACE_MESSAGE.includes('bypass attendance to access your dashboard without being marked present'),
+    'Exact Page 19 outside-workplace wording must be preserved'
+  );
+  assert.strictEqual(CANONICAL_ATTENDANCE_STATUSES.length, 8);
+  for (const st of CANONICAL_ATTENDANCE_STATUSES) {
+    assert.ok(ATTENDANCE_STATUS_META[st] && ATTENDANCE_STATUS_META[st].label, `Missing metadata for ${st}`);
+  }
+
+  assert.strictEqual(formatDutyDuration(0), '—');
+  assert.strictEqual(formatDutyDuration(45), '45m');
+  assert.strictEqual(formatDutyDuration(570), '9h 30m');
+
+  const gateRequiredStatus = { todayStatus: { requiresPostLoginGate: true } };
+  const gateDoneStatus = { todayStatus: { requiresPostLoginGate: false } };
+  assert.strictEqual(shouldShowPostLoginAttendanceGate({ id: 'u1', role: 'DOCTOR' }, gateRequiredStatus), true);
+  assert.strictEqual(shouldShowPostLoginAttendanceGate({ id: 'u1', role: 'NURSE' }, gateDoneStatus), false);
+  assert.strictEqual(shouldShowPostLoginAttendanceGate({ id: 'u2', role: 'PATIENT' }, gateRequiredStatus), false);
+  assert.strictEqual(shouldShowPostLoginAttendanceGate({ id: 'u3', role: 'DEVELOPER' }, gateRequiredStatus), false);
 });

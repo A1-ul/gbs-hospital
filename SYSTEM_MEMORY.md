@@ -655,3 +655,29 @@ Verified directly against the official **GBS Hospital Management System Master B
   - **Frontend Automated Tests (`npm test`):** **PASSED (`67/67` tests: `29` smoke + `38` unit, `0` failures)**.
   - **Backend Jest (`phase0`, `phase39`, `phase53`):** **PASSED (`3/3` suites, `8/8` tests, `0` failures)** — total Backend suites: **`53`** (`437` tests).
 - **Exact Next Step:** **Folder 2 — Phase 2.3** (Commit & push to GitHub `main`, verify PostgreSQL 18 CI green, verify Render auto-deploy, and verify live **`Install App`**, registered `/sw.js`, and **`System Online`** on `https://gbs-hospital-system.onrender.com`) upon user approval.
+
+
+### [2026-12-30] Folder 2 — Phase 2.3: Live GitHub Push (`2f5dd2c`), PostgreSQL 18 CI (`#52648654062`) GREEN & Live Render PWA Verification (`2.SECOND COMMAND` 100% COMPLETE)
+- **Status:** `COMPLETE & LIVE VERIFIED` (**FOLDER 2 100% COMPLETE**)
+- **Live Production Verification Results (`https://gbs-hospital-system.onrender.com`):**
+  - **GitHub Push:** Commit `2f5dd2c` (`15` files changed, `+919 / -26`) pushed to `https://github.com/A1-ul/gbs-hospital` (`main`).
+  - **GitHub Actions CI (`postgres:18` — Run `#52648654062`):** **100% PASSED (`conclusion: success`)** across `53/53` Backend Jest suites (`437/437` tests), `67/67` Frontend tests, Vite production build (`1,628` modules), and Render Deploy Hook.
+  - **`GET /api/v1/health`:** **HTTP `200 OK` (`564ms`)** — `status: "healthy"`, `overallStatus: "ONLINE"`, `centralEngine: "ONLINE"`, `database: "connected"`, **`databaseLatencyMs: 1ms`**.
+  - **`GET /sw.js`:** **HTTP `200 OK`** — `Cache-Control: no-cache, no-store, must-revalidate`, `Service-Worker-Allowed: /`, `skipWaiting: true`.
+  - **`GET /manifest.json`:** **HTTP `200 OK`** — `Cache-Control: no-cache, no-store, must-revalidate`, `display: "standalone"`.
+  - **`GET /`:** **HTTP `200 OK`** — `Cache-Control: no-cache, no-store, must-revalidate`, Apple/Android PWA meta tags active, live bundle `assets/index-BOTxliJm.js` verified (`Install App` + `System Online` active).
+- **Exact Next Step:** Ready for the next folder in the 17-step GBS building process (`3.CLOCK IN -CLOCK OUT ENGINE` or `4.DATA MIGRATION ENGINE`) upon user instruction.
+
+
+### [2026-12-30] Folder 3 — Phases 3.1, 3.2 & 3.3: Complete Clock-In / Clock-Out Attendance Engine (`CLOCK IN AND OUT ENGINE.docx`, All 24 Pages)
+- **Status:** `COMPLETE & REGRESSION VERIFIED` (Ready for Phase 3.4 GitHub Push, CI & Live Render Verification)
+- **What Was Built & Verified:**
+  - **Phase 3.1 (Backend & Shared Engine — 100% CommonJS):** Extended `AttendancePolicyConfiguration` and `StaffAttendance` in `Backend/prisma/schema.prisma` (133 models preserved); created `enterprise-framework/gbs-attendance-security/duty-schedule.engine.js`; implemented duty schedule validation, `CLOCKED_IN`/`LATE` punctuality evaluation, `POST /bypass` (marks `BYPASSED`, never marks present, retains bypass history even after later Clock-In, dispatches `GBS Attendance Alert — Bypass`), `POST /offline-queue` (strictly `PENDING_VERIFICATION`), scheduled 15-minute `runMissedClockOutSweep()` in `Backend/src/server.js` (flags `MISSED_CLOCK_OUT` keeping `clockOutTime === null`, dispatches `GBS Attendance Alert — Missed Clock-Out`), `GET /register` (all 8 canonical statuses + filters + evidence), `GET /reports` (`daily`/`weekly`/`monthly`), and `PATCH /records/:id/correct` (`APPROVED_CORRECTION` with mandatory reason & immutable original history).
+  - **Phase 3.2 (Frontend Post-Login Gate, Reminder & Admin Console):** Created `Frontend/src/components/StaffReportingClockInGate.jsx` wired into `Frontend/src/App.jsx` with automatic post-login GPS check, exact Page 19 outside-workplace wording, auto-camera unlock, `Submit Proof & Clock In`, `Bypass (Not Marked Present)`, and closing-time `Clock-Out Reminder` banner; upgraded `Frontend/src/components/AttendanceSecurityPanel.jsx` with 8-status Live Attendance Register, Evidence viewer, Authorized Correction form, Daily/Weekly/Monthly reports + CSV export, and Duty Schedule settings; added 10-language phrases in `phraseCatalog.js`.
+  - **Phase 3.3 (Full Regression & Hygiene Verification):**
+    - **New Backend Suite (`phase54.folder3_duty_schedule_bypass_missed_clockout_reports.test.js`):** **6/6 PASSED**.
+    - **Full Backend Jest Regression (`--runInBand` on PostgreSQL 18):** **54/54 SUITES PASSED — 443/443 TESTS PASSED (`0` failed, `228.99s`)**.
+    - **Frontend Vite Production Build:** **PASSED (`1,629` modules transformed, `0` errors)**.
+    - **Frontend Automated Test Suite:** **69/69 PASSED (`30` smoke incl. Smoke Test #30 + `39` unit, `0` failed, `0` UI hover tooltips, `0` native dialogs, `0` localhost leaks)**.
+    - **Backend CommonJS Compliance:** `0` ESM violations.
+- **Exact Next Step:** **Folder 3 — Phase 3.4** (Commit & push to `origin/main`, verify PostgreSQL 18 GitHub Actions CI passes 100%, sync Neon production schema if needed, and verify live on `https://gbs-hospital-system.onrender.com`) upon user approval.

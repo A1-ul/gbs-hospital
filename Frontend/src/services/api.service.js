@@ -1655,6 +1655,48 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  recordAttendanceBypass: (payload = {}) =>
+    request('/attendance-security/bypass', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  submitOfflinePendingAttendance: (payload = {}) =>
+    request('/attendance-security/offline-queue', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getAdminAttendanceRegister: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.date) qs.set('date', params.date);
+    if (params.from) qs.set('from', params.from);
+    if (params.to) qs.set('to', params.to);
+    if (params.status) qs.set('status', params.status);
+    if (params.search) qs.set('search', params.search);
+    if (params.department) qs.set('department', params.department);
+    if (params.role) qs.set('role', params.role);
+    if (params.locationId) qs.set('locationId', params.locationId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/attendance-security/register${suffix}`);
+  },
+  getAttendanceReports: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.period) qs.set('period', params.period);
+    if (params.date) qs.set('date', params.date);
+    if (params.department) qs.set('department', params.department);
+    if (params.locationId) qs.set('locationId', params.locationId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/attendance-security/reports${suffix}`);
+  },
+  correctAttendanceRecord: (id, payload) =>
+    request(`/attendance-security/records/${encodeURIComponent(id)}/correct`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  runMissedClockOutSweep: (payload = {}) =>
+    request('/attendance-security/missed-clock-out/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   submitAttendanceException: (payload) =>
     request('/attendance-security/exceptions', {
       method: 'POST',

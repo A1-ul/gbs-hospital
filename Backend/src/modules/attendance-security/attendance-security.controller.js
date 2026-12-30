@@ -260,14 +260,94 @@ async function reviewException(req, res, next) {
     }
 }
 
+async function recordBypass(req, res, next) {
+    try {
+        const data = await service.recordAttendanceBypass(req.body || {}, req.user, getReqMeta(req));
+        try {
+            await rcce.events.publish({
+                eventCode: "ATTENDANCE_BYPASSED",
+                domain: "ATTENDANCE_SECURITY",
+                actorUserId: req.user.id,
+                actorRole: req.user.role,
+                affectedRecord: data.attendance?.attendanceNumber,
+                severity: "WARNING",
+                requestId: req.requestId
+            });
+        } catch (_pubErr) {}
+        return res.rcceSuccess("ATTENDANCE_BYPASSED", data, { httpStatus: 201 });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function submitOfflinePending(req, res, next) {
+    try {
+        const data = await service.submitOfflinePendingAttendance(req.body || {}, req.user, getReqMeta(req));
+        return res.rcceSuccess("ATTENDANCE_OFFLINE_QUEUED", data, { httpStatus: 201 });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function getAdminRegister(req, res, next) {
+    try {
+        const data = await service.getAdminAttendanceRegister(req.query || {}, getHospitalFromReq(req));
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function getReports(req, res, next) {
+    try {
+        const data = await service.getAttendanceReports(req.query || {}, getHospitalFromReq(req));
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function correctRecord(req, res, next) {
+    try {
+        const data = await service.correctAttendanceRecord(
+            req.params.id,
+            req.body || {},
+            req.user,
+            getHospitalFromReq(req)
+        );
+        return res.rcceSuccess("ATTENDANCE_RECORD_CORRECTED", data, { httpStatus: 200 });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function runMissedClockOutJob(req, res, next) {
+    try {
+        const data = await service.runMissedClockOutSweep({
+            hospitalId: getHospitalFromReq(req),
+            referenceTime: req.body?.referenceTime || null,
+            actor: req.user
+        });
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     getMyStatus,
     authorizeCapture,
     submitClockIn,
     submitClockOut,
+    recordBypass,
+    submitOfflinePending,
     submitException,
     getMyExceptions,
     getSummary,
+    getAdminRegister,
+    getReports,
+    correctRecord,
+    runMissedClockOutJob,
     listLocations,
     createLocation,
     updateLocation,
