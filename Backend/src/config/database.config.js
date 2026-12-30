@@ -92,6 +92,7 @@ function buildOptimizedDatabaseUrl(rawUrl, overrides = {}) {
         const pgbouncerDetected =
             String(parsed.searchParams.get("pgbouncer") || "").toLowerCase() === "true" ||
             parsed.port === "6432" ||
+            String(parsed.hostname || "").toLowerCase().includes("-pooler.") ||
             Boolean(overrides.pgbouncer ?? poolConfig.pgbouncerExplicit);
 
         if (!parsed.searchParams.has("connection_limit")) {

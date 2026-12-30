@@ -148,11 +148,14 @@ model AuditLog {
   @@index([userId])
   @@index([role])
   @@index([tenantId])
+  @@index([hospitalId])
   @@index([module])
   @@index([action])
   @@index([outcome])
   @@index([requestId])
   @@index([createdAt])
+  @@index([tenantId, createdAt])
+  @@index([hospitalId, createdAt])
 }
 
 model Hospital {
@@ -708,6 +711,8 @@ model Patient {
   @@index([nhisNumber])
   @@index([phone])
   @@index([active])
+  @@index([hospitalId, active])
+  @@index([hospitalId, createdAt])
 }
 
 model PatientEncounter {
@@ -788,6 +793,9 @@ model PatientEncounter {
   @@index([status])
   @@index([triageStatus])
   @@index([priority])
+  @@index([hospitalId, status])
+  @@index([hospitalId, createdAt])
+  @@index([hospitalId, triageStatus])
 }
 
 model PatientConsultation {
@@ -1239,6 +1247,8 @@ model PatientBill {
   @@index([billNumber])
   @@index([paymentStatus])
   @@index([payorType])
+  @@index([paymentStatus, createdAt])
+  @@index([patientId, paymentStatus])
 }
 
 model BillItem {
@@ -3207,6 +3217,9 @@ model StaffAttendance {
   @@index([department])
   @@index([clockInDate])
   @@index([attendanceStatus])
+  @@index([hospitalId, clockInDate])
+  @@index([hospitalId, attendanceStatus])
+  @@index([attendanceStatus, clockInDate])
 }
 
 model StaffLeaveRequest {
@@ -3868,6 +3881,8 @@ model SystemNotification {
   @@index([eventType])
   @@index([isRead])
   @@index([createdAt])
+  @@index([tenantId, isRead, createdAt])
+  @@index([recipientUserId, isRead, createdAt])
 }
 
 model IdempotencyRecord {

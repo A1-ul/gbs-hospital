@@ -20,6 +20,14 @@ src/core/database/backup/backup.scheduler.js
 const logger =
 require("../../utils/logger");
 
+const metricsService =
+require("../../monitoring/metrics.service");
+
+const {
+executeWithDbRecovery
+}
+=
+require("../prisma.connection");
 
 const {
 createDatabaseBackup
@@ -31,6 +39,15 @@ require("./backup.manager");
 
 
 let scheduler = null;
+
+const schedulerState = {
+    runs: 0,
+    failures: 0,
+    lastRunAt: null,
+    lastSuccessAt: null,
+    lastFailureAt: null,
+    lastError: null
+};
 
 
 
@@ -112,9 +129,17 @@ function startBackupScheduler(){
 
 
 
-                await createDatabaseBackup();
+                schedulerState.runs += 1;
+                schedulerState.lastRunAt = new Date().toISOString();
 
+                await executeWithDbRecovery(
+                    () => createDatabaseBackup(),
+                    { maxAttempts: 3, baseDelayMs: 250 }
+                );
 
+                schedulerState.lastSuccessAt = new Date().toISOString();
+                schedulerState.lastError = null;
+                metricsService.increment("background.jobs_succeeded", 1);
 
                 logger.info({
 
@@ -129,6 +154,10 @@ function startBackupScheduler(){
 
             catch(error){
 
+                schedulerState.failures += 1;
+                schedulerState.lastFailureAt = new Date().toISOString();
+                schedulerState.lastError = error.message;
+                metricsService.increment("background.jobs_failed", 1);
 
                 logger.error({
 
@@ -234,7 +263,19 @@ function getBackupSchedulerStatus(){
 
 
         running:
-            Boolean(scheduler)
+            Boolean(scheduler),
+        runs:
+            schedulerState.runs,
+        failures:
+            schedulerState.failures,
+        lastRunAt:
+            schedulerState.lastRunAt,
+        lastSuccessAt:
+            schedulerState.lastSuccessAt,
+        lastFailureAt:
+            schedulerState.lastFailureAt,
+        lastError:
+            schedulerState.lastError
 
 
     });

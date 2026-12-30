@@ -58,13 +58,25 @@ describe("Phase 36: PostgreSQL Connection Pool Optimization, 80%/95% Monitoring 
         expect(explicit.effective.connectionLimit).toBe(8);
         expect(explicit.effective.poolTimeoutSec).toBe(30);
 
-        // PgBouncer port 6432 or explicit flag must enable pgbouncer=true & statement_cache_size=0
+        // PgBouncer port 6432, Neon -pooler. hostnames, or explicit flag must enable pgbouncer=true & statement_cache_size=0
         const pgb = databaseConfig.buildOptimizedDatabaseUrl(
             "postgresql://user:pass@pgbouncer.render.internal:6432/gbs_hospital"
         );
         expect(pgb.effective.pgbouncerEnabled).toBe(true);
         expect(pgb.url).toContain("pgbouncer=true");
         expect(pgb.url).toContain("statement_cache_size=0");
+
+        const neonPooler = databaseConfig.buildOptimizedDatabaseUrl(
+            "postgresql://user:pass@ep-quiet-flower-ag12345-pooler.c-2.eu-central-1.aws.neon.tech/neondb?sslmode=require"
+        );
+        expect(neonPooler.effective.pgbouncerEnabled).toBe(true);
+        expect(neonPooler.url).toContain("pgbouncer=true");
+        expect(neonPooler.url).toContain("statement_cache_size=0");
+
+        const dbModule = require("../src/config/database");
+        expect(typeof dbModule.disconnectDatabase).toBe("function");
+        expect(typeof dbModule.disconnect).toBe("function");
+        expect(dbModule.disconnectDatabase).toBe(dbModule.disconnect);
     });
 
     test("2. Connection & storage threshold monitor emits exact OK (<80%), WARNING (>=80%), and CRITICAL (>=95%) alerts", () => {
@@ -128,6 +140,10 @@ describe("Phase 36: PostgreSQL Connection Pool Optimization, 80%/95% Monitoring 
             .set("Authorization", `Bearer ${devToken}`);
         expect(clusterRes.statusCode).toBe(200);
         expect(clusterRes.body.data.apiPerformance).toBeDefined();
+        expect(typeof clusterRes.body.data.apiPerformance.backgroundJobFailures).toBe("number");
+        expect(clusterRes.body.data.apiPerformance.backupScheduler).toBeDefined();
+        expect(typeof clusterRes.body.data.apiPerformance.backupScheduler.runs).toBe("number");
+        expect(typeof clusterRes.body.data.apiPerformance.backupScheduler.failures).toBe("number");
         expect(clusterRes.body.data.database.configuredPoolLimit).toBeGreaterThanOrEqual(2);
         expect(clusterRes.body.data.alerts).toBeDefined();
     });

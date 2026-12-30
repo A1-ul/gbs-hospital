@@ -24,6 +24,8 @@ const prisma = require("../../../core/database/prisma.client");
 const { environment } = require("../../../config/environment");
 const { invalidateControlConfigCache, refreshControlConfig } = require("../../../core/middleware/rcce-audit.middleware");
 const { collectPoolAndStorageTelemetry } = require("../../../core/database/database.monitor");
+const { executeWithDbRecovery } = require("../../../core/database/prisma.connection");
+const { getBackupSchedulerStatus } = require("../../../core/database/backup/backup.scheduler");
 const metricsService = require("../../../core/monitoring/metrics.service");
 const { getMonitorStatus: getPrismaQueryMonitorStatus } = require("../../../core/database/prisma.monitor");
 const AppError = require("../../../core/errors/app.error");
@@ -52,7 +54,10 @@ async function writeDeveloperAudit({ actor, action, affectedRecord, description,
  * 1. Live Cluster, Process, API Performance, Storage & PostgreSQL Connection Pool Telemetry
  */
 async function getClusterHealth() {
-    const dbTelemetry = await collectPoolAndStorageTelemetry();
+    const dbTelemetry = await executeWithDbRecovery(
+        () => collectPoolAndStorageTelemetry(),
+        { maxAttempts: 2, baseDelayMs: 150 }
+    );
 
     const [
         activeSessions,
@@ -61,14 +66,17 @@ async function getClusterHealth() {
         lockedTenants,
         unresolvedErrors,
         failedMigrationJobs
-    ] = await Promise.all([
-        prisma.session.count({ where: { expiresAt: { gt: new Date() } } }),
-        prisma.session.count({ where: { expiresAt: { lte: new Date() } } }),
-        prisma.tenant.count(),
-        prisma.tenant.count({ where: { systemLocked: true } }),
-        prisma.systemErrorLog.count({ where: { resolved: false } }),
-        prisma.migrationJob.count({ where: { status: "FAILED" } }).catch(() => 0)
-    ]);
+    ] = await executeWithDbRecovery(
+        () => Promise.all([
+            prisma.session.count({ where: { expiresAt: { gt: new Date() } } }),
+            prisma.session.count({ where: { expiresAt: { lte: new Date() } } }),
+            prisma.tenant.count(),
+            prisma.tenant.count({ where: { systemLocked: true } }),
+            prisma.systemErrorLog.count({ where: { resolved: false } }),
+            prisma.migrationJob.count({ where: { status: "FAILED" } }).catch(() => 0)
+        ]),
+        { maxAttempts: 2, baseDelayMs: 150 }
+    );
 
     const mem = process.memoryUsage();
     const totalMemBytes = os.totalmem();
@@ -79,6 +87,9 @@ async function getClusterHealth() {
     const totalReqs = Number(httpMetrics.counters["http.requests_total"] || 0);
     const failed5xx = Number(httpMetrics.counters["http.requests_failed_5xx"] || 0);
     const failed4xx = Number(httpMetrics.counters["http.requests_failed_4xx"] || 0);
+    const schedulerJobFailures = Number(httpMetrics.counters["background.jobs_failed"] || 0);
+    const schedulerJobSuccesses = Number(httpMetrics.counters["background.jobs_succeeded"] || 0);
+    const backupScheduler = getBackupSchedulerStatus();
     const respGauge = httpMetrics.gauges["http.response_time_ms"];
     const avgResponseTimeMs =
         respGauge && typeof respGauge === "object" ? Number(respGauge.average || 0) : 0;
@@ -150,7 +161,11 @@ async function getClusterHealth() {
             totalQueries: queryStats.totalQueries || 0,
             slowQueries: queryStats.slowQueries || 0,
             slowQueryLimitMs: queryStats.slowQueryLimit || 500,
-            backgroundJobFailures: failedMigrationJobs
+            backgroundJobFailures: failedMigrationJobs + schedulerJobFailures,
+            schedulerJobFailures,
+            schedulerJobSuccesses,
+            failedMigrationJobs,
+            backupScheduler
         },
         alerts: {
             overallLevel: dbTelemetry.overallAlertLevel,

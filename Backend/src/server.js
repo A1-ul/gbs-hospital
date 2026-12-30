@@ -76,6 +76,15 @@ const {
     =
     require("./modules/attendance-security/attendance-security.service");
 
+const {
+    executeWithDbRecovery
+}
+    =
+    require("./core/database/prisma.connection");
+
+const metricsService =
+    require("./core/monitoring/metrics.service");
+
 
 
 
@@ -478,7 +487,11 @@ async function start() {
                 if (environment.NODE_ENV !== "test") {
                     const executeScheduledSweep = async () => {
                         try {
-                            const sweepResult = await runTrialExpirationSweep({ id: null, role: "SYSTEM_SCHEDULER" });
+                            const sweepResult = await executeWithDbRecovery(
+                                () => runTrialExpirationSweep({ id: null, role: "SYSTEM_SCHEDULER" }),
+                                { maxAttempts: 3, baseDelayMs: 250 }
+                            );
+                            metricsService.increment("background.jobs_succeeded", 1);
                             if (sweepResult.autoLockedCount > 0 || sweepResult.warningsIssuedCount > 0) {
                                 logger.info({
                                     message: "Automated subscription trial sweep completed",
@@ -488,6 +501,7 @@ async function start() {
                                 });
                             }
                         } catch (sweepErr) {
+                            metricsService.increment("background.jobs_failed", 1);
                             logger.warn({
                                 message: "Scheduled trial expiration sweep skipped",
                                 error: normalizeError(sweepErr)
@@ -507,9 +521,14 @@ async function start() {
 
                     const executeMissedClockOutSweep = async () => {
                         try {
-                            const sweep = await runMissedClockOutSweep({
-                                actor: { id: null, role: "SYSTEM_SCHEDULER" }
-                            });
+                            const sweep = await executeWithDbRecovery(
+                                () =>
+                                    runMissedClockOutSweep({
+                                        actor: { id: null, role: "SYSTEM_SCHEDULER" }
+                                    }),
+                                { maxAttempts: 3, baseDelayMs: 250 }
+                            );
+                            metricsService.increment("background.jobs_succeeded", 1);
                             if (sweep.flaggedCount > 0) {
                                 logger.info({
                                     message: "Scheduled missed clock-out sweep completed",
@@ -518,6 +537,7 @@ async function start() {
                                 });
                             }
                         } catch (mcErr) {
+                            metricsService.increment("background.jobs_failed", 1);
                             logger.warn({
                                 message: "Scheduled missed clock-out sweep skipped",
                                 error: normalizeError(mcErr)

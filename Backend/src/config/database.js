@@ -189,7 +189,9 @@ module.exports = Object.freeze({
 
     connectDatabase,
 
-    disconnectDatabase,
+    disconnectDatabase: disconnect,
+
+    disconnect,
 
     checkDatabaseConnection
 

@@ -303,13 +303,22 @@ async function runAutomatedVetting(batchId, vettedBy = "CLINICAL_AUDITOR") {
     let passedCount = 0;
     let flaggedCount = 0;
 
-    for (const claim of batch.claims) {
-        const policy = await prisma.nhisMemberPolicy.findUnique({
-            where: { nhisNumber: claim.nhisNumber }
-        });
+    // Batch-fetch all unique NHIS member policies in one query instead of N+1 per-claim lookups
+    const uniqueNhisNumbers = [...new Set(batch.claims.map((c) => c.nhisNumber).filter(Boolean))];
+    const policies =
+        uniqueNhisNumbers.length > 0
+            ? await prisma.nhisMemberPolicy.findMany({
+                  where: { nhisNumber: { in: uniqueNhisNumbers } }
+              })
+            : [];
+    const policyByNhisNumber = new Map(policies.map((p) => [p.nhisNumber, p]));
 
+    // Group updates by (adjudicationStatus, serializedWarnings) to eliminate sequential N+1 row updates
+    const updateGroups = new Map();
+    for (const claim of batch.claims) {
+        const policy = claim.nhisNumber ? policyByNhisNumber.get(claim.nhisNumber) || null : null;
         const warnings = vetClaimItem(claim, policy);
-        const hasRejections = warnings.some(w => w.code.startsWith("REJ-"));
+        const hasRejections = warnings.some((w) => w.code.startsWith("REJ-"));
 
         const status = hasRejections ? "VETTING_FLAGGED" : "VETTED_PASSED";
         if (hasRejections) {
@@ -318,22 +327,37 @@ async function runAutomatedVetting(batchId, vettedBy = "CLINICAL_AUDITOR") {
             passedCount++;
         }
 
-        await prisma.nhiaClaimItem.update({
-            where: { id: claim.id },
-            data: {
-                adjudicationStatus: status,
-                vettingWarnings: warnings.length > 0 ? JSON.stringify(warnings) : null
-            }
-        });
+        const serializedWarnings = warnings.length > 0 ? JSON.stringify(warnings) : null;
+        const groupKey = `${status}\u0000${serializedWarnings || ""}`;
+        if (!updateGroups.has(groupKey)) {
+            updateGroups.set(groupKey, {
+                status,
+                vettingWarnings: serializedWarnings,
+                ids: []
+            });
+        }
+        updateGroups.get(groupKey).ids.push(claim.id);
     }
 
-    await prisma.nhiaClaimBatch.update({
-        where: { id: batchId },
-        data: {
-            status: "VETTED_READY",
-            vettedBy,
-            updatedAt: new Date()
+    await prisma.$transaction(async (tx) => {
+        for (const group of updateGroups.values()) {
+            await tx.nhiaClaimItem.updateMany({
+                where: { id: { in: group.ids } },
+                data: {
+                    adjudicationStatus: group.status,
+                    vettingWarnings: group.vettingWarnings
+                }
+            });
         }
+
+        await tx.nhiaClaimBatch.update({
+            where: { id: batchId },
+            data: {
+                status: "VETTED_READY",
+                vettedBy,
+                updatedAt: new Date()
+            }
+        });
     });
 
     logger.info(`[NHIA] Automated vetting completed for batch ${batch.batchNumber}: ${passedCount} passed, ${flaggedCount} flagged`);
