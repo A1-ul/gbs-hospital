@@ -188,14 +188,111 @@ async function assertTransactionAccess(tx, actor) {
     }
 }
 
+const PAYMENT_METHOD_CONFIG_KEY = "DEVELOPER_PAYMENT_METHOD_SETTINGS";
+
+function buildDefaultMethodStates() {
+    const states = {};
+    for (const methodCode of Object.values(PAYMENT_METHODS)) {
+        states[methodCode] = true;
+    }
+    return states;
+}
+
+async function getPaymentMethodSettings() {
+    const defaultStates = buildDefaultMethodStates();
+    try {
+        const cfg = await prisma.systemConfiguration.findUnique({
+            where: { configKey: PAYMENT_METHOD_CONFIG_KEY }
+        });
+        const stored = cfg?.configValue?.methods;
+        if (stored && typeof stored === "object") {
+            for (const methodCode of Object.values(PAYMENT_METHODS)) {
+                if (typeof stored[methodCode] === "boolean") {
+                    defaultStates[methodCode] = stored[methodCode];
+                }
+            }
+        }
+    } catch (_err) {
+        // Fallback to default active map if table read is unavailable
+    }
+    return defaultStates;
+}
+
 /**
  * 1. Provider Capability Matrix & Gateway Configuration Status (Zero Secrets Exposed)
  */
-function getProvidersSummary() {
+async function getProvidersSummary({ includeDisabled = false } = {}) {
+    const [channels, methodStates] = await Promise.all([
+        Promise.resolve(getSupportedPaymentChannels()),
+        getPaymentMethodSettings()
+    ]);
+
+    const annotatedMethods = (channels.methods || []).map((m) => ({
+        ...m,
+        enabled: methodStates[m.code] !== false
+    }));
+
     return {
-        ...getSupportedPaymentChannels(),
+        ...channels,
+        methods: includeDisabled ? annotatedMethods : annotatedMethods.filter((m) => m.enabled),
+        methodStates,
         gatewayStatus: getPaymentGatewayStatus()
     };
+}
+
+async function updateDeveloperPaymentMethods(payload = {}, actor) {
+    if (!actor || actor.role !== "DEVELOPER") {
+        throw new AppError("Only authorized GBS Developer accounts may configure payment methods.", 403, "DEVELOPER_ONLY");
+    }
+
+    const incoming = payload.methods && typeof payload.methods === "object" ? payload.methods : payload;
+    const currentStates = await getPaymentMethodSettings();
+    const nextStates = { ...currentStates };
+    let changedCount = 0;
+
+    for (const methodCode of Object.values(PAYMENT_METHODS)) {
+        if (typeof incoming[methodCode] === "boolean") {
+            if (nextStates[methodCode] !== incoming[methodCode]) {
+                changedCount += 1;
+            }
+            nextStates[methodCode] = incoming[methodCode];
+        }
+    }
+
+    if (changedCount === 0 && !Object.keys(incoming).some((k) => Object.values(PAYMENT_METHODS).includes(k))) {
+        throw new AppError("Provide at least one valid payment method boolean toggle.", 400, "INVALID_PAYMENT_METHOD_CONFIG");
+    }
+
+    await prisma.systemConfiguration.upsert({
+        where: { configKey: PAYMENT_METHOD_CONFIG_KEY },
+        update: {
+            configValue: { methods: nextStates },
+            updatedById: actor.id || null,
+            updatedByRole: actor.role
+        },
+        create: {
+            configKey: PAYMENT_METHOD_CONFIG_KEY,
+            category: "PAYMENTS",
+            description: "Developer-controlled payment method enable/disable settings (zero secrets)",
+            configValue: { methods: nextStates },
+            updatedById: actor.id || null,
+            updatedByRole: actor.role
+        }
+    });
+
+    await safeWriteAuditLog({
+        userId: actor.id,
+        role: actor.role,
+        action: "PAYMENT_METHOD_SETTINGS_UPDATED",
+        description: `Developer updated payment method toggles (${Object.entries(nextStates)
+            .map(([k, v]) => `${k}:${v ? "ON" : "OFF"}`)
+            .join(", ")})`,
+        affectedRecord: PAYMENT_METHOD_CONFIG_KEY,
+        outcome: "SUCCESS",
+        httpStatus: 200
+    });
+
+    return getProvidersSummary({ includeDisabled: true });
 }
 
 /**
@@ -228,6 +325,15 @@ async function initiatePayment(payload = {}, actor, opts = {}) {
             `Unsupported payment method "${paymentMethod}". Supported methods: ${Object.values(PAYMENT_METHODS).join(", ")}.`,
             400,
             "INVALID_PAYMENT_METHOD"
+        );
+    }
+
+    const methodStates = await getPaymentMethodSettings();
+    if (methodStates[method] === false) {
+        throw new AppError(
+            `Payment method "${method.replace(/_/g, " ")}" is currently disabled. Select another active payment method.`,
+            403,
+            "PAYMENT_METHOD_DISABLED"
         );
     }
 
@@ -463,6 +569,123 @@ async function initiatePayment(payload = {}, actor, opts = {}) {
 /**
  * 3. Atomic Verified Settlement Engine (Database Transaction — Structurally Prevents Double Credits)
  */
+async function recalculatePatientFinancialClearanceAtomically(tx, { patientId = null, hospitalId = null, encounterId = null } = {}) {
+    if (!patientId) {
+        return null;
+    }
+
+    const billWhere = {
+        patientId,
+        paymentStatus: { not: "VOIDED" },
+        ...(hospitalId ? { encounter: { hospitalId } } : {})
+    };
+
+    const patientBills = await tx.patientBill.findMany({
+        where: billWhere,
+        select: {
+            id: true,
+            encounterId: true,
+            billNumber: true,
+            balanceDue: true,
+            paidAmount: true,
+            patientPayableAmount: true,
+            paymentStatus: true
+        }
+    });
+
+    const totalOutstandingBalance = toMoney(
+        patientBills.reduce((acc, b) => acc + Math.max(0, Number(b.balanceDue || 0)), 0)
+    );
+    const totalPaidAmount = toMoney(
+        patientBills.reduce((acc, b) => acc + Math.max(0, Number(b.paidAmount || 0)), 0)
+    );
+    const unpaidBillsCount = patientBills.filter((b) => b.paymentStatus === "UNPAID").length;
+    const partialBillsCount = patientBills.filter((b) => b.paymentStatus === "PARTIALLY_PAID").length;
+    const paidBillsCount = patientBills.filter((b) => b.paymentStatus === "PAID").length;
+
+    const clearanceStatus =
+        patientBills.length === 0 || totalOutstandingBalance <= 0
+            ? "CLEARED"
+            : partialBillsCount > 0 || paidBillsCount > 0
+                ? "PARTIAL_CLEARANCE"
+                : "OUTSTANDING_BALANCE";
+
+    if (encounterId) {
+        const encounterBills = patientBills.filter((b) => b.encounterId === encounterId);
+        const encounterBalance = toMoney(
+            encounterBills.reduce((acc, b) => acc + Math.max(0, Number(b.balanceDue || 0)), 0)
+        );
+
+        const wf = await tx.clinicalWorkflow.findUnique({ where: { encounterId } }).catch(() => null);
+        if (wf && wf.status !== "COMPLETED") {
+            if (encounterBalance <= 0 && wf.currentStage === "BILLING") {
+                await tx.clinicalWorkflow.update({
+                    where: { id: wf.id },
+                    data: { currentStage: "DISCHARGE" }
+                }).catch(() => {});
+            } else if (encounterBalance > 0 && wf.currentStage === "DISCHARGE") {
+                await tx.clinicalWorkflow.update({
+                    where: { id: wf.id },
+                    data: { currentStage: "BILLING" }
+                }).catch(() => {});
+            }
+        }
+    }
+
+    return {
+        patientId,
+        hospitalId: hospitalId || null,
+        clearanceStatus,
+        eligibleDischargeBillingClearance: totalOutstandingBalance <= 0,
+        totalBillsCount: patientBills.length,
+        paidBillsCount,
+        partialBillsCount,
+        unpaidBillsCount,
+        totalPaidAmount,
+        totalOutstandingBalance,
+        clinicalSafetyNote: "Clinical and emergency care remain always accessible regardless of payment balance."
+    };
+}
+
+async function getPatientFinancialClearance(patientIdOrMe, actor) {
+    let patient = null;
+    if (!patientIdOrMe || String(patientIdOrMe).toLowerCase() === "me" || actor?.role === "PATIENT") {
+        patient = await resolveActorPatient(actor);
+        if (!patient) {
+            return {
+                clearanceStatus: "NO_LINKED_PATIENT_RECORD",
+                eligibleDischargeBillingClearance: true,
+                totalOutstandingBalance: 0,
+                clinicalSafetyNote: "Clinical and emergency care remain always accessible regardless of payment balance."
+            };
+        }
+        if (patientIdOrMe && String(patientIdOrMe).toLowerCase() !== "me" && patient.id !== patientIdOrMe && actor?.role === "PATIENT") {
+            throw new AppError("Patients may only view their own financial clearance record.", 403, "PATIENT_BILL_ACCESS_DENIED");
+        }
+    } else {
+        patient = await prisma.patient.findUnique({ where: { id: patientIdOrMe } });
+        if (!patient) {
+            throw new AppError("Patient record not found.", 404, "PATIENT_NOT_FOUND");
+        }
+        assertHospitalScope(actor, patient.hospitalId);
+    }
+
+    const summary = await recalculatePatientFinancialClearanceAtomically(prisma, {
+        patientId: patient.id,
+        hospitalId: patient.hospitalId
+    });
+
+    return {
+        patient: {
+            id: patient.id,
+            patientNumber: patient.patientNumber,
+            fullName: `${patient.firstName || ""} ${patient.lastName || ""}`.trim(),
+            hospitalId: patient.hospitalId
+        },
+        ...summary
+    };
+}
+
 async function settlePaymentTransactionAtomically({
     transactionId,
     providerRef = null,
@@ -508,6 +731,7 @@ async function settlePaymentTransactionAtomically({
         let createdPaymentId = null;
         let updatedBill = null;
         let updatedSubscription = null;
+        let updatedClearance = null;
 
         // Channel A & C: Hospital Patient Bill Settlement
         if (current.billId && (current.channel === "PATIENT_BILL" || current.channel === "BANK_DEPOSIT")) {
@@ -550,6 +774,12 @@ async function settlePaymentTransactionAtomically({
                     balanceDue: newBalance,
                     paymentStatus: newPaymentStatus
                 }
+            });
+
+            updatedClearance = await recalculatePatientFinancialClearanceAtomically(tx, {
+                patientId: bill.patientId || current.patientId || null,
+                hospitalId: current.hospitalId || null,
+                encounterId: bill.encounterId || null
             });
         }
 
@@ -610,7 +840,8 @@ async function settlePaymentTransactionAtomically({
             alreadySettled: false,
             transaction: updatedTx,
             bill: updatedBill,
-            subscription: updatedSubscription
+            subscription: updatedSubscription,
+            clearance: updatedClearance
         };
     });
 
@@ -621,7 +852,7 @@ async function settlePaymentTransactionAtomically({
             hospitalId: txRec.hospitalId,
             tenantId: txRec.tenantId,
             action: "PAYMENT_CONFIRMED_SETTLED",
-            description: `Confirmed ${txRec.channel} payment ${txRec.transactionRef} (GHS ${toMoney(txRec.amount).toFixed(2)}) via ${verificationSource}. Official Receipt: ${txRec.receiptNumber}`,
+            description: `Confirmed ${txRec.channel} payment ${txRec.transactionRef} (GHS ${toMoney(txRec.amount).toFixed(2)}) via ${verificationSource}. Official Receipt: ${txRec.receiptNumber}${settled.clearance ? ` • Patient Clearance: ${settled.clearance.clearanceStatus}` : ""}`,
             affectedRecord: txRec.transactionRef,
             outcome: "SUCCESS",
             httpStatus: 200
@@ -643,10 +874,12 @@ async function settlePaymentTransactionAtomically({
 /**
  * 4. Signed Provider Webhook Handler (Paystack HMAC-SHA512 / Hubtel HMAC-SHA256)
  */
-async function processPaymentWebhook({ provider, rawBody, parsedBody, signatureHeader, secretOverride = null }) {
+async function processPaymentWebhook({ provider, rawBody, parsedBody, signatureHeader, secretOverride = null, skipSignatureForStoredValidEvent = false }) {
     const providerKey = String(provider || "").trim().toUpperCase();
     const payload = parsedBody && typeof parsedBody === "object" ? parsedBody : {};
-    const signatureValid = verifyProviderWebhookSignature(providerKey, rawBody || JSON.stringify(payload), signatureHeader, secretOverride);
+    const signatureValid = skipSignatureForStoredValidEvent
+        ? true
+        : verifyProviderWebhookSignature(providerKey, rawBody || JSON.stringify(payload), signatureHeader, secretOverride);
 
     // Extract normalized webhook metadata per provider
     let eventType = String(payload.event || payload.ResponseCode || payload.Status || "unknown");
@@ -887,11 +1120,50 @@ async function verifyTransactionStatus(reference, actor, opts = {}) {
             alreadySettled: settled.alreadySettled,
             transaction: settled.transaction,
             bill: settled.bill,
-            subscription: settled.subscription
+            subscription: settled.subscription,
+            clearance: settled.clearance || null
         };
     }
 
     let updated = txRecord;
+    const isExpired =
+        txRecord.expiresAt &&
+        new Date(txRecord.expiresAt) <= new Date() &&
+        [
+            PAYMENT_STATUSES.CREATED,
+            PAYMENT_STATUSES.PENDING,
+            PAYMENT_STATUSES.REQUIRES_CUSTOMER_ACTION,
+            PAYMENT_STATUSES.PROCESSING
+        ].includes(txRecord.status);
+
+    if (isExpired && verifyRes.canonicalStatus !== PAYMENT_STATUSES.FAILED && verifyRes.canonicalStatus !== PAYMENT_STATUSES.CANCELLED) {
+        updated = await prisma.paymentTransaction.update({
+            where: { id: txRecord.id },
+            data: {
+                status: PAYMENT_STATUSES.EXPIRED,
+                failureReason: "Payment authorization window expired before confirmation. Initiate a fresh transaction."
+            }
+        });
+        await safeWriteAuditLog({
+            userId: actor?.id || null,
+            role: actor?.role || null,
+            hospitalId: txRecord.hospitalId,
+            tenantId: txRecord.tenantId,
+            action: "PAYMENT_EXPIRED",
+            description: `Transaction ${txRecord.transactionRef} transitioned to EXPIRED after exceeding authorization timeout.`,
+            affectedRecord: txRecord.transactionRef,
+            outcome: "SUCCESS",
+            httpStatus: 200
+        });
+        return {
+            verified: false,
+            expired: true,
+            providerStatus: "EXPIRED",
+            reason: updated.failureReason,
+            transaction: updated
+        };
+    }
+
     if (
         verifyRes.canonicalStatus &&
         [PAYMENT_STATUSES.FAILED, PAYMENT_STATUSES.CANCELLED, PAYMENT_STATUSES.REVERSED, PAYMENT_STATUSES.EXPIRED, PAYMENT_STATUSES.PROCESSING].includes(verifyRes.canonicalStatus) &&
@@ -911,6 +1183,161 @@ async function verifyTransactionStatus(reference, actor, opts = {}) {
         providerStatus: verifyRes.status,
         reason: verifyRes.reason || "Transaction not yet confirmed by payment provider.",
         transaction: updated
+    };
+}
+
+/**
+ * 5B. Missing-Notification Batch Reconciliation & Expiry Sweep (Finance & Developer)
+ */
+async function reconcilePendingTransactions(filters = {}, actor, opts = {}) {
+    if (!actor || !FINANCE_APPROVER_ROLES.includes(actor.role)) {
+        throw new AppError("Only authorized Finance Officers, Administrators, or Developer may reconcile pending payments.", 403, "FINANCE_ROLE_REQUIRED");
+    }
+
+    const where = {
+        status: {
+            in: [
+                PAYMENT_STATUSES.CREATED,
+                PAYMENT_STATUSES.PENDING,
+                PAYMENT_STATUSES.REQUIRES_CUSTOMER_ACTION,
+                PAYMENT_STATUSES.PROCESSING
+            ]
+        }
+    };
+
+    if (actor.role !== "DEVELOPER") {
+        if (actor.hospitalId) where.hospitalId = actor.hospitalId;
+        if (actor.tenantId) where.tenantId = actor.tenantId;
+    } else if (filters.hospitalId) {
+        where.hospitalId = filters.hospitalId;
+    }
+
+    const limit = Math.min(Math.max(Number(filters.limit) || 25, 1), 50);
+    const pendingTxs = await prisma.paymentTransaction.findMany({
+        where,
+        orderBy: { createdAt: "asc" },
+        take: limit
+    });
+
+    const summary = {
+        checked: pendingTxs.length,
+        settled: 0,
+        expired: 0,
+        failed: 0,
+        stillPending: 0,
+        results: []
+    };
+
+    for (const txItem of pendingTxs) {
+        const res = await verifyTransactionStatus(txItem.transactionRef, actor, opts).catch((err) => ({
+            verified: false,
+            error: err.message,
+            transaction: txItem
+        }));
+        const nextStatus = res.transaction?.status || txItem.status;
+        if (res.verified || nextStatus === PAYMENT_STATUSES.SUCCESSFUL) {
+            summary.settled += 1;
+        } else if (nextStatus === PAYMENT_STATUSES.EXPIRED) {
+            summary.expired += 1;
+        } else if ([PAYMENT_STATUSES.FAILED, PAYMENT_STATUSES.CANCELLED, PAYMENT_STATUSES.REVERSED].includes(nextStatus)) {
+            summary.failed += 1;
+        } else {
+            summary.stillPending += 1;
+        }
+        summary.results.push({
+            transactionRef: txItem.transactionRef,
+            previousStatus: txItem.status,
+            currentStatus: nextStatus,
+            verified: Boolean(res.verified)
+        });
+    }
+
+    await safeWriteAuditLog({
+        userId: actor.id,
+        role: actor.role,
+        hospitalId: actor.hospitalId || filters.hospitalId || null,
+        tenantId: actor.tenantId || null,
+        action: "PAYMENT_BATCH_RECONCILIATION",
+        description: `Reconciled ${summary.checked} open transactions (settled=${summary.settled}, expired=${summary.expired}, failed=${summary.failed}, pending=${summary.stillPending})`,
+        affectedRecord: "BATCH_RECONCILE",
+        outcome: "SUCCESS",
+        httpStatus: 200
+    });
+
+    return summary;
+}
+
+/**
+ * 5C. Failed Webhook Retry Handler (Developer Only — Preserves Strict Idempotency & Signature Guard)
+ */
+async function retryFailedWebhook(eventIdOrDbId, actor, opts = {}) {
+    if (!actor || actor.role !== "DEVELOPER") {
+        throw new AppError("Only authorized GBS Developer accounts may retry failed webhook notifications.", 403, "DEVELOPER_ONLY");
+    }
+
+    const webhookEvent = await prisma.paymentWebhookEvent.findFirst({
+        where: { OR: [{ id: eventIdOrDbId }, { eventId: eventIdOrDbId }] }
+    });
+    if (!webhookEvent) {
+        throw new AppError("Webhook event record not found.", 404, "WEBHOOK_EVENT_NOT_FOUND");
+    }
+
+    if (!webhookEvent.signatureValid) {
+        throw new AppError(
+            "Cannot retry a webhook event whose cryptographic provider signature failed verification.",
+            403,
+            "CANNOT_RETRY_INVALID_SIGNATURE"
+        );
+    }
+
+    if (webhookEvent.processed && (webhookEvent.status === "PROCESSED" || webhookEvent.status === "DUPLICATE_IGNORED")) {
+        return {
+            retried: false,
+            alreadyProcessed: true,
+            duplicateIgnored: true,
+            eventId: webhookEvent.eventId,
+            status: webhookEvent.status
+        };
+    }
+
+    await prisma.paymentWebhookEvent.update({
+        where: { id: webhookEvent.id },
+        data: { retryCount: { increment: 1 } }
+    });
+
+    const replayResult = await processPaymentWebhook({
+        provider: webhookEvent.provider,
+        parsedBody: webhookEvent.payload || {},
+        rawBody: JSON.stringify(webhookEvent.payload || {}),
+        skipSignatureForStoredValidEvent: true,
+        ...opts
+    });
+
+    await prisma.paymentWebhookEvent.update({
+        where: { id: webhookEvent.id },
+        data: {
+            processed: true,
+            duplicateIgnored: Boolean(replayResult.duplicateIgnored),
+            status: replayResult.duplicateIgnored ? "DUPLICATE_IGNORED" : "PROCESSED",
+            errorMessage: null,
+            processedAt: new Date()
+        }
+    });
+
+    await safeWriteAuditLog({
+        userId: actor.id,
+        role: actor.role,
+        action: "WEBHOOK_RETRY_EXECUTED",
+        description: `Developer retried verified webhook ${webhookEvent.eventId} (${webhookEvent.provider}) -> ${replayResult.status || "PROCESSED"}`,
+        affectedRecord: webhookEvent.eventId,
+        outcome: "SUCCESS",
+        httpStatus: 200
+    });
+
+    return {
+        retried: true,
+        webhookEventId: webhookEvent.id,
+        ...replayResult
     };
 }
 
@@ -1039,6 +1466,15 @@ async function initiateDeveloperSubscriptionPayment(payload = {}, actor, opts = 
     const method = String(payload.paymentMethod || PAYMENT_METHODS.MTN_MOMO).trim().toUpperCase();
     if (!Object.values(PAYMENT_METHODS).includes(method)) {
         throw new AppError(`Unsupported payment method "${method}".`, 400, "INVALID_PAYMENT_METHOD");
+    }
+
+    const methodStates = await getPaymentMethodSettings();
+    if (methodStates[method] === false) {
+        throw new AppError(
+            `Payment method "${method.replace(/_/g, " ")}" is currently disabled. Select another active payment method.`,
+            403,
+            "PAYMENT_METHOD_DISABLED"
+        );
     }
 
     // Resolve Hospital / Tenant context
@@ -1244,13 +1680,21 @@ async function getOfficialReceipt(reference, actor) {
         );
     }
 
-    const [branding, bill, patient] = await Promise.all([
+    const [branding, hospitalRecord, bill, patient] = await Promise.all([
         getFacilityBranding().catch(() => ({
             hospitalName: "GBS Hospital",
-            logoUrl: "/hospital-logo.png",
+            logoUrl: "/gbs-official-logo.png",
             mainSystemName: "GBS Hospital Management System"
         })),
-        txRecord.billId ? prisma.patientBill.findUnique({ where: { id: txRecord.billId } }) : null,
+        txRecord.hospitalId
+            ? prisma.hospital.findUnique({ where: { id: txRecord.hospitalId }, select: { id: true, name: true, code: true, city: true, country: true } }).catch(() => null)
+            : null,
+        txRecord.billId
+            ? prisma.patientBill.findUnique({
+                  where: { id: txRecord.billId },
+                  include: { items: true, encounter: { select: { encounterNumber: true } } }
+              })
+            : null,
         txRecord.patientId ? prisma.patient.findUnique({ where: { id: txRecord.patientId } }) : null
     ]);
 
@@ -1260,8 +1704,11 @@ async function getOfficialReceipt(reference, actor) {
         providerRef: txRecord.providerRef,
         status: txRecord.status,
         institution: {
-            name: branding.hospitalName || "GBS Hospital",
-            logoUrl: branding.logoUrl || "/hospital-logo.png",
+            id: hospitalRecord?.id || txRecord.hospitalId || null,
+            code: hospitalRecord?.code || null,
+            name: hospitalRecord?.name || branding.hospitalName || "GBS Hospital",
+            location: [hospitalRecord?.city, hospitalRecord?.country].filter(Boolean).join(", ") || null,
+            logoUrl: branding.logoUrl || "/gbs-official-logo.png",
             systemName: branding.mainSystemName || "GBS Hospital Management System"
         },
         patient: patient
@@ -1283,16 +1730,29 @@ async function getOfficialReceipt(reference, actor) {
             currency: txRecord.currency || "GHS",
             paymentMethod: txRecord.paymentMethod,
             provider: txRecord.provider,
+            createdAt: txRecord.createdAt,
             confirmedAt: txRecord.confirmedAt,
             verifiedByName: txRecord.verifiedByName
         },
         billSummary: bill
             ? {
                 billNumber: bill.billNumber,
+                encounterNumber: bill.encounter?.encounterNumber || null,
+                billDate: bill.billDate,
                 patientPayableAmount: toMoney(bill.patientPayableAmount),
                 totalPaidToDate: toMoney(bill.paidAmount),
                 remainingBalance: toMoney(bill.balanceDue),
-                billStatus: bill.paymentStatus
+                billStatus: bill.paymentStatus,
+                items: Array.isArray(bill.items)
+                    ? bill.items.map((item) => ({
+                          id: item.id,
+                          category: item.category,
+                          serviceName: item.serviceName,
+                          quantity: item.quantity,
+                          unitPrice: toMoney(item.unitPrice),
+                          totalAmount: toMoney(item.totalAmount)
+                      }))
+                    : []
             }
             : null
     };
@@ -1366,6 +1826,11 @@ async function refundTransaction(idOrRef, payload = {}, actor, opts = {}) {
                         balanceDue: nextBalance,
                         paymentStatus: nextPaid <= 0 ? "REFUNDED" : "PARTIALLY_PAID"
                     }
+                });
+                await recalculatePatientFinancialClearanceAtomically(tx, {
+                    patientId: bill.patientId || txRecord.patientId || null,
+                    hospitalId: txRecord.hospitalId || null,
+                    encounterId: bill.encounterId || null
                 });
             }
         }
@@ -1444,6 +1909,20 @@ async function getPaymentReports(filters = {}, actor) {
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const startOfWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfQuarter = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
+
+    const period = String(filters.period || "").trim().toLowerCase();
+    let rangeStart = filters.startDate ? new Date(filters.startDate) : null;
+    let rangeEnd = filters.endDate ? new Date(filters.endDate) : null;
+    if (rangeStart && !Number.isFinite(rangeStart.getTime())) rangeStart = null;
+    if (rangeEnd && !Number.isFinite(rangeEnd.getTime())) rangeEnd = null;
+    if (!rangeStart && period) {
+        if (period === "daily") rangeStart = startOfDay;
+        else if (period === "weekly") rangeStart = startOfWeek;
+        else if (period === "monthly") rangeStart = startOfMonth;
+        else if (period === "quarterly") rangeStart = startOfQuarter;
+        else if (period === "annual") rangeStart = new Date(now.getFullYear(), 0, 1);
+    }
 
     const [allTx, outstandingBills] = await Promise.all([
         prisma.paymentTransaction.findMany({
@@ -1468,6 +1947,15 @@ async function getPaymentReports(filters = {}, actor) {
     const dailyConfirmed = confirmed.filter((t) => t.confirmedAt && new Date(t.confirmedAt) >= startOfDay);
     const weeklyConfirmed = confirmed.filter((t) => t.confirmedAt && new Date(t.confirmedAt) >= startOfWeek);
     const monthlyConfirmed = confirmed.filter((t) => t.confirmedAt && new Date(t.confirmedAt) >= startOfMonth);
+    const quarterlyConfirmed = confirmed.filter((t) => t.confirmedAt && new Date(t.confirmedAt) >= startOfQuarter);
+
+    const periodTransactions = allTx.filter((t) => {
+        const ts = new Date(t.confirmedAt || t.createdAt);
+        if (rangeStart && ts < rangeStart) return false;
+        if (rangeEnd && ts > rangeEnd) return false;
+        return true;
+    });
+    const periodConfirmed = periodTransactions.filter((t) => t.status === PAYMENT_STATUSES.SUCCESSFUL);
 
     const byMethod = {};
     for (const t of confirmed) {
@@ -1485,10 +1973,34 @@ async function getPaymentReports(filters = {}, actor) {
     return {
         generatedAt: now.toISOString(),
         currency: "GHS",
+        appliedFilter: {
+            period: period || null,
+            startDate: rangeStart ? rangeStart.toISOString() : null,
+            endDate: rangeEnd ? rangeEnd.toISOString() : null
+        },
+        filteredPeriod: {
+            totalTransactions: periodTransactions.length,
+            confirmedCount: periodConfirmed.length,
+            confirmedTotal: sumAmount(periodConfirmed),
+            transactions: periodTransactions.slice(0, 150).map((t) => ({
+                transactionRef: t.transactionRef,
+                receiptNumber: t.receiptNumber,
+                channel: t.channel,
+                paymentMethod: t.paymentMethod,
+                provider: t.provider,
+                amount: toMoney(t.amount),
+                currency: t.currency || "GHS",
+                status: t.status,
+                payerName: t.payerName,
+                confirmedAt: t.confirmedAt,
+                createdAt: t.createdAt
+            }))
+        },
         verifiedRevenue: {
             daily: { count: dailyConfirmed.length, total: sumAmount(dailyConfirmed) },
             weekly: { count: weeklyConfirmed.length, total: sumAmount(weeklyConfirmed) },
             monthly: { count: monthlyConfirmed.length, total: sumAmount(monthlyConfirmed) },
+            quarterly: { count: quarterlyConfirmed.length, total: sumAmount(quarterlyConfirmed) },
             allTimeConfirmed: { count: confirmed.length, total: sumAmount(confirmed) }
         },
         outstandingBills: {
@@ -1512,7 +2024,7 @@ async function getPaymentReports(filters = {}, actor) {
  * 9. Developer-Only Payment & Subscription Revenue Overview (Strictly Guarded)
  */
 async function getDeveloperPaymentsOverview(filters = {}) {
-    const [tenants, subTransactions, allTransactions, recentWebhooks] = await Promise.all([
+    const [tenants, subTransactions, allTransactions, recentWebhooks, providerMatrix] = await Promise.all([
         prisma.tenant.findMany({
             include: { subscriptions: { orderBy: { createdAt: "desc" }, take: 1 } },
             orderBy: { createdAt: "desc" },
@@ -1530,7 +2042,8 @@ async function getDeveloperPaymentsOverview(filters = {}) {
         prisma.paymentWebhookEvent.findMany({
             orderBy: { receivedAt: "desc" },
             take: 50
-        })
+        }),
+        getProvidersSummary({ includeDisabled: true })
     ]);
 
     const verifiedSubRevenue = toMoney(
@@ -1576,6 +2089,8 @@ async function getDeveloperPaymentsOverview(filters = {}) {
         generatedAt: new Date().toISOString(),
         developerDestination: DEVELOPER_MOMO_DESTINATION,
         gatewayHealth: getPaymentGatewayStatus(),
+        methodSettings: providerMatrix.methodStates,
+        configuredMethods: providerMatrix.methods,
         summary: {
             totalHospitals: tenants.length,
             verifiedSubscriptionRevenueGhs: verifiedSubRevenue,
@@ -1613,10 +2128,16 @@ module.exports = {
     PAYMENT_METHODS,
     DEVELOPER_MOMO_DESTINATION,
     getProvidersSummary,
+    getPaymentMethodSettings,
+    updateDeveloperPaymentMethods,
+    getPatientFinancialClearance,
+    recalculatePatientFinancialClearanceAtomically,
     initiatePayment,
     settlePaymentTransactionAtomically,
     processPaymentWebhook,
+    retryFailedWebhook,
     verifyTransactionStatus,
+    reconcilePendingTransactions,
     submitBankDepositProof,
     verifyBankDeposit,
     initiateDeveloperSubscriptionPayment,

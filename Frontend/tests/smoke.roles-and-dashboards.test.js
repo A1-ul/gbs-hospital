@@ -726,3 +726,36 @@ test('31. Folder 4 Enterprise Data Migration Centre: Tenant Admin + Developer Ac
   const centreIndex = path.resolve(SRC_DIR, '..', '..', 'enterprise-framework', 'gbs-migration-centre', 'index.js');
   assert.ok(fs.existsSync(centreIndex), 'Shared CommonJS enterprise-framework/gbs-migration-centre/index.js must exist');
 });
+
+test('32. Folder 6 Professional Multi-Gateway Payment Engine: Method Toggles, Clearance, Webhook Retry, Reports Filter & Zero Secret Leaks', () => {
+  const apiSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'api.service.js'), 'utf8');
+  const billingSrc = fs.readFileSync(path.join(SRC_DIR, 'modules', 'finance', 'BillingPaymentsView.jsx'), 'utf8');
+  const portalSrc = fs.readFileSync(path.join(SRC_DIR, 'modules', 'patient-portal', 'PatientPortalView.jsx'), 'utf8');
+  const devPanelSrc = fs.readFileSync(path.join(SRC_DIR, 'modules', 'developer', 'DeveloperAdvancedOpsPanel.jsx'), 'utf8');
+  const routesSrc = fs.readFileSync(path.resolve(SRC_DIR, '..', '..', 'Backend', 'src', 'modules', 'payments', 'payments.routes.js'), 'utf8');
+
+  for (const method of [
+    'getPatientFinancialClearance',
+    'reconcilePendingPayments',
+    'getDeveloperPaymentMethods',
+    'updateDeveloperPaymentMethods',
+    'retryPaymentWebhook'
+  ]) {
+    assert.ok(apiSrc.includes(method), `api.service.js must expose ${method}`);
+  }
+
+  for (const seg of ['/clearance/:patientId', '/reconcile-pending', '/developer/methods', '/developer/webhooks/:eventId/retry']) {
+    assert.ok(routesSrc.includes(seg), `payments.routes.js must mount ${seg}`);
+  }
+
+  assert.ok(billingSrc.includes('reconcilePendingPayments') && billingSrc.includes('Report period'), 'BillingPaymentsView must expose batch reconciliation and period filters');
+  assert.ok(portalSrc.includes('getPatientFinancialClearance') && portalSrc.includes('activeMethods.map'), 'PatientPortalView must display live Financial Clearance and filter disabled payment methods');
+  assert.ok(devPanelSrc.includes('updateDeveloperPaymentMethods') && devPanelSrc.includes('retryPaymentWebhook'), 'DeveloperAdvancedOpsPanel must expose dynamic payment method toggles and webhook retry controls');
+
+  for (const src of [apiSrc, billingSrc, portalSrc, devPanelSrc]) {
+    assert.ok(!/sk_live_|sk_test_|PAYSTACK_SECRET_KEY|HUBTEL_CLIENT_SECRET/i.test(src), 'Frontend payment code must never contain secret API keys');
+  }
+
+  const docPath = path.resolve(SRC_DIR, '..', '..', 'documentation', 'PAYMENT_ENGINE_INTEGRATION_REPORT.md');
+  assert.ok(fs.existsSync(docPath), 'documentation/PAYMENT_ENGINE_INTEGRATION_REPORT.md must exist');
+});

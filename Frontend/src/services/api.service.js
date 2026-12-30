@@ -1578,6 +1578,8 @@ export const api = {
     request(`/payments/transactions/${encodeURIComponent(reference)}`),
   getPaymentReceipt: (reference) =>
     request(`/payments/receipts/${encodeURIComponent(reference)}`),
+  getPatientFinancialClearance: (patientId = 'me') =>
+    request(`/payments/clearance/${encodeURIComponent(patientId)}`, { silentError: true }),
   submitBankDepositProof: (payload) =>
     request('/payments/bank-deposits/submit', {
       method: 'POST',
@@ -1595,6 +1597,11 @@ export const api = {
     }),
   getPaymentReports: (q = '') =>
     request(`/payments/reports${q ? `?${q}` : ''}`),
+  reconcilePendingPayments: (payload = {}) =>
+    request('/payments/reconcile-pending', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   initiateDeveloperSubscriptionPayment: (payload) =>
     request('/payments/developer-subscriptions/initiate', {
       method: 'POST',
@@ -1607,12 +1614,23 @@ export const api = {
     }),
   getDeveloperPaymentsOverview: (q = '') =>
     request(`/payments/developer/overview${q ? `?${q}` : ''}`),
+  getDeveloperPaymentMethods: () =>
+    request('/payments/developer/methods'),
+  updateDeveloperPaymentMethods: (methodsPayload = {}) =>
+    request('/payments/developer/methods', {
+      method: 'PATCH',
+      body: JSON.stringify(methodsPayload),
+    }),
   reconcilePaymentTransaction: (reference) =>
     request(`/payments/transactions/${encodeURIComponent(reference)}/reconcile`, {
       method: 'POST',
     }),
   getPaymentWebhooks: (q = '') =>
     request(`/payments/developer/webhooks${q ? `?${q}` : ''}`),
+  retryPaymentWebhook: (eventId) =>
+    request(`/payments/developer/webhooks/${encodeURIComponent(eventId)}/retry`, {
+      method: 'POST',
+    }),
 
   // International Countries (50) & Multilingual Support (10 Languages)
   getInternationalCountries: (params = {}) => {

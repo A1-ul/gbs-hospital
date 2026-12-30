@@ -14,7 +14,7 @@ const { rcce } = require("../../core/gbs-rcce.bootstrap");
 
 async function getProviders(_req, res, next) {
     try {
-        const data = paymentsService.getProvidersSummary();
+        const data = await paymentsService.getProvidersSummary();
         return res.rcceSuccess("SUCCESS", data, { httpStatus: 200 });
     } catch (err) {
         next(err);
@@ -386,15 +386,83 @@ async function getDeveloperWebhooks(req, res, next) {
     }
 }
 
+async function reconcilePending(req, res, next) {
+    try {
+        const summary = await paymentsService.reconcilePendingTransactions(req.body || req.query || {}, req.user);
+        return res.rcceSuccess("SUCCESS", summary, {
+            httpStatus: 200,
+            message: `Reconciled ${summary.checked} pending transactions (${summary.settled} settled, ${summary.expired} expired).`
+        });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function getDeveloperMethods(_req, res, next) {
+    try {
+        const data = await paymentsService.getProvidersSummary({ includeDisabled: true });
+        return res.rcceSuccess("SUCCESS", data, { httpStatus: 200 });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function updateDeveloperMethods(req, res, next) {
+    try {
+        const data = await paymentsService.updateDeveloperPaymentMethods(req.body || {}, req.user);
+        rcce.events.publish({
+            eventCode: "SYSTEM_SETTING_UPDATED",
+            domain: "PAYMENTS",
+            actorUserId: req.user?.id || null,
+            actorRole: req.user?.role || "DEVELOPER",
+            affectedRecord: "DEVELOPER_PAYMENT_METHOD_SETTINGS",
+            severity: "INFO",
+            requestId: req.requestId,
+            asyncDelivery: true
+        }).catch(() => {});
+        return res.rcceSuccess("SUCCESS", data, {
+            httpStatus: 200,
+            message: "Developer payment method availability updated successfully."
+        });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function retryDeveloperWebhook(req, res, next) {
+    try {
+        const result = await paymentsService.retryFailedWebhook(req.params.eventId, req.user);
+        return res.rcceSuccess("SUCCESS", result, {
+            httpStatus: 200,
+            message: result.alreadyProcessed
+                ? "Webhook was already processed previously (duplicate credit prevented)."
+                : "Verified webhook reprocessed successfully."
+        });
+    } catch (err) {
+        next(err);
+    }
+}
+
+async function getPatientClearance(req, res, next) {
+    try {
+        const clearance = await paymentsService.getPatientFinancialClearance(req.params.patientId || "me", req.user);
+        return res.rcceSuccess("SUCCESS", clearance, { httpStatus: 200 });
+    } catch (err) {
+        next(err);
+    }
+}
+
 module.exports = {
     getProviders,
     initiatePayment,
     handleWebhook,
     verifyTransaction,
+    reconcilePending,
     cancelTransaction,
     listTransactions,
     getTransactionByRef,
     getOfficialReceipt,
+    getPatientClearance,
     submitBankDeposit,
     verifyBankDeposit,
     refundTransaction,
@@ -402,5 +470,8 @@ module.exports = {
     initiateDeveloperSubscription,
     confirmDeveloperSubscription,
     getDeveloperOverview,
-    getDeveloperWebhooks
+    getDeveloperWebhooks,
+    getDeveloperMethods,
+    updateDeveloperMethods,
+    retryDeveloperWebhook
 };

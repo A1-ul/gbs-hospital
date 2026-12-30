@@ -10,6 +10,7 @@ LOCATION: Backend/src/modules/payments/payments.routes.js
 */
 
 const express = require("express");
+const rateLimit = require("express-rate-limit");
 const router = express.Router();
 
 const controller = require("./payments.controller");
@@ -17,6 +18,19 @@ const authMiddleware = require("../../core/middleware/auth.middleware");
 const authorizeRoles = require("../../core/security/role.middleware");
 const { developerSecurityGuard } = require("../developer-control-center/services/developer-security-guard.middleware");
 const { ROLES, ADMIN_ROLES } = require("../../config/roles");
+
+// Dedicated FinTech rate limiter on payment creation endpoints (lenient in automated tests)
+const paymentInitiationLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: String(process.env.NODE_ENV || "").toLowerCase() === "test" ? 500 : 40,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        success: false,
+        code: "PAYMENT_RATE_LIMIT_EXCEEDED",
+        message: "Too many payment initiation attempts from this network. Please wait briefly before retrying."
+    }
+});
 
 const FINANCE_ROLES = [
     ROLES.DEVELOPER,
@@ -43,6 +57,7 @@ router.use(authMiddleware);
 router.post(
     "/initiate",
     authorizeRoles(...PAYMENT_INITIATOR_ROLES),
+    paymentInitiationLimiter,
     controller.initiatePayment
 );
 
@@ -62,6 +77,12 @@ router.post(
     "/transactions/:reference/verify",
     authorizeRoles(...PAYMENT_INITIATOR_ROLES),
     controller.verifyTransaction
+);
+
+router.post(
+    "/reconcile-pending",
+    authorizeRoles(...FINANCE_ROLES),
+    controller.reconcilePending
 );
 
 router.post(
@@ -88,9 +109,16 @@ router.get(
     controller.getOfficialReceipt
 );
 
+router.get(
+    "/clearance/:patientId",
+    authorizeRoles(...PAYMENT_INITIATOR_ROLES),
+    controller.getPatientClearance
+);
+
 router.post(
     "/bank-deposits/submit",
     authorizeRoles(...PAYMENT_INITIATOR_ROLES),
+    paymentInitiationLimiter,
     controller.submitBankDeposit
 );
 
@@ -110,6 +138,7 @@ router.get(
 router.post(
     "/developer-subscriptions/initiate",
     authorizeRoles(...ADMIN_ROLES),
+    paymentInitiationLimiter,
     controller.initiateDeveloperSubscription
 );
 
@@ -127,9 +156,27 @@ router.get(
 );
 
 router.get(
+    "/developer/methods",
+    developerSecurityGuard,
+    controller.getDeveloperMethods
+);
+
+router.patch(
+    "/developer/methods",
+    developerSecurityGuard,
+    controller.updateDeveloperMethods
+);
+
+router.get(
     "/developer/webhooks",
     developerSecurityGuard,
     controller.getDeveloperWebhooks
+);
+
+router.post(
+    "/developer/webhooks/:eventId/retry",
+    developerSecurityGuard,
+    controller.retryDeveloperWebhook
 );
 
 module.exports = router;

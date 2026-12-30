@@ -87,6 +87,7 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
   const [transactions, setTransactions] = useState([]);
   const [paymentReports, setPaymentReports] = useState(null);
   const [txStatusFilter, setTxStatusFilter] = useState('ALL');
+  const [reportFilter, setReportFilter] = useState({ period: '', startDate: '', endDate: '' });
 
   const [invoiceForm, setInvoiceForm] = useState({
     description: 'Outpatient Consultation & Diagnostics',
@@ -131,7 +132,16 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
-  const loadData = async () => {
+  const buildReportQuery = (rf = reportFilter) => {
+    const qs = new URLSearchParams();
+    if (rf.period) qs.set('period', rf.period);
+    if (rf.startDate) qs.set('startDate', rf.startDate);
+    if (rf.endDate) qs.set('endDate', rf.endDate);
+    return qs.toString();
+  };
+
+  const loadData = async (rfOverride = null) => {
+    const rq = buildReportQuery(rfOverride || reportFilter);
     try {
       const [s, b, a, p, prov, txRes, rep] = await Promise.all([
         api.getBillingStats().catch(() => null),
@@ -140,7 +150,7 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
         api.searchMPI(patientSearch).catch(() => []),
         api.getPaymentProviders().catch(() => null),
         api.getPaymentTransactions('limit=100').catch(() => ({ transactions: [] })),
-        api.getPaymentReports().catch(() => null)
+        api.getPaymentReports(rq).catch(() => null)
       ]);
       setStats(s);
       setBills(Array.isArray(b) ? b : (b?.bills || b?.items || []));
@@ -411,9 +421,30 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
     }
   };
 
+  const handleReconcilePendingBatch = async () => {
+    setLoading(true);
+    setFeedback(null);
+    try {
+      const summary = await api.reconcilePendingPayments({ limit: 30 });
+      setFeedback({
+        type: 'success',
+        msg: `Reconciled ${summary?.checked || 0} open payment(s): ${summary?.settled || 0} settled, ${summary?.expired || 0} expired, ${summary?.failed || 0} failed.`
+      });
+      loadData();
+    } catch (err) {
+      setFeedback({ type: 'error', msg: err.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleExportCsv = () => {
     const headers = ['TransactionRef', 'Channel', 'Method', 'Provider', 'Amount(GHS)', 'Status', 'ReceiptNumber', 'CreatedAt'];
-    const rows = transactions.map((t) => [
+    const sourceRows =
+      Array.isArray(paymentReports?.filteredPeriod?.transactions) && (reportFilter.period || reportFilter.startDate || reportFilter.endDate)
+        ? paymentReports.filteredPeriod.transactions
+        : transactions;
+    const rows = sourceRows.map((t) => [
       t.transactionRef,
       t.channel,
       t.paymentMethod,
@@ -786,13 +817,19 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
                     value={gatewayForm.paymentMethod}
                     onChange={(e) => setGatewayForm({ ...gatewayForm, paymentMethod: e.target.value })}
                   >
-                    <option value="MTN_MOMO">MTN Mobile Money (Ghana)</option>
-                    <option value="TELECEL_CASH">Telecel Cash</option>
-                    <option value="AT_MONEY">AT Money (AirtelTigo)</option>
-                    <option value="VISA">Visa Card (Hosted Checkout)</option>
-                    <option value="MASTERCARD">Mastercard (Hosted Checkout)</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                    <option value="BANK_DEPOSIT">Bank Branch Deposit (Finance Verification)</option>
+                    {(supportedMethods.length > 0 ? supportedMethods : [
+                      { code: 'MTN_MOMO', label: 'MTN Mobile Money (Ghana)' },
+                      { code: 'TELECEL_CASH', label: 'Telecel Cash' },
+                      { code: 'AT_MONEY', label: 'AT Money (AirtelTigo)' },
+                      { code: 'VISA', label: 'Visa Card (Hosted Checkout)' },
+                      { code: 'MASTERCARD', label: 'Mastercard (Hosted Checkout)' },
+                      { code: 'BANK_TRANSFER', label: 'Bank Transfer' },
+                      { code: 'BANK_DEPOSIT', label: 'Bank Branch Deposit (Finance Verification)' }
+                    ]).map((m) => (
+                      <option key={m.code} value={m.code}>
+                        {m.label}{m.automatedAvailable ? '' : ' (Bank/Manual Verification Required)'}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -887,7 +924,7 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
                           <ExternalLink size={13} /> Open Official Checkout
                         </a>
                       )}
-                      {activePaymentResult.status !== 'SUCCESSFUL' && activePaymentResult.status !== 'CANCELLED' && (
+                      {!['SUCCESSFUL', 'CANCELLED', 'EXPIRED', 'FAILED', 'REFUNDED'].includes(activePaymentResult.status) && (
                         <>
                           <button type="button" onClick={() => handleVerifyTransaction(activePaymentResult.transactionRef)} className="btn-outline-gold" style={{ padding: '4px 10px', fontSize: '0.74rem' }}>
                             <RefreshCw size={12} /> Check Verification Status
@@ -896,6 +933,20 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
                             <XCircle size={12} /> Cancel &amp; Switch Method
                           </button>
                         </>
+                      )}
+                      {['EXPIRED', 'FAILED', 'CANCELLED'].includes(activePaymentResult.status) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const fallbackMethod = supportedMethods.find((m) => m.code !== activePaymentResult.paymentMethod)?.code || 'BANK_DEPOSIT';
+                            setGatewayForm((prev) => ({ ...prev, paymentMethod: fallbackMethod }));
+                            setActivePaymentResult(null);
+                          }}
+                          className="btn-gold"
+                          style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+                        >
+                          Retry With Different Method
+                        </button>
                       )}
                       {activePaymentResult.status === 'SUCCESSFUL' && (
                         <button type="button" onClick={() => handleOpenOfficialReceipt(activePaymentResult.transactionRef)} className="btn-gold" style={{ padding: '4px 10px', fontSize: '0.74rem' }}>
@@ -1095,8 +1146,17 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
                 Bank deposits stay UNDER_REVIEW until an authorized Hospital Accountant verifies the bank slip reference.
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              {['ALL', 'UNDER_REVIEW', 'REQUIRES_CUSTOMER_ACTION', 'PENDING', 'SUCCESSFUL', 'FAILED', 'REFUNDED'].map((st) => (
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleReconcilePendingBatch}
+                className="btn-outline-gold"
+                style={{ padding: '4px 10px', fontSize: '0.7rem', borderColor: '#38bdf8', color: '#38bdf8' }}
+              >
+                <RefreshCw size={12} /> Reconcile Open Transactions
+              </button>
+              {['ALL', 'UNDER_REVIEW', 'REQUIRES_CUSTOMER_ACTION', 'PENDING', 'SUCCESSFUL', 'FAILED', 'EXPIRED', 'CANCELLED', 'REFUNDED'].map((st) => (
                 <button
                   key={st}
                   type="button"
@@ -1234,12 +1294,48 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
                   Only verified SUCCESSFUL transactions count as received revenue. Pending and unverified deposits are excluded.
                 </div>
               </div>
-              <button type="button" onClick={handleExportCsv} className="btn-gold" style={{ padding: '6px 12px', fontSize: '0.76rem' }}>
-                <Download size={14} /> Export Ledger CSV
-              </button>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <select
+                  aria-label="Report period"
+                  value={reportFilter.period}
+                  onChange={(e) => {
+                    const next = { ...reportFilter, period: e.target.value };
+                    setReportFilter(next);
+                    loadData(next);
+                  }}
+                  style={{ fontSize: '0.74rem', padding: '5px 8px' }}
+                >
+                  <option value="">All Periods</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                  <option value="quarterly">Quarterly (Term)</option>
+                  <option value="annual">Annual</option>
+                </select>
+                <input
+                  type="date"
+                  aria-label="Report start date"
+                  value={reportFilter.startDate}
+                  onChange={(e) => setReportFilter((p) => ({ ...p, startDate: e.target.value }))}
+                  style={{ fontSize: '0.74rem', padding: '4px 6px' }}
+                />
+                <input
+                  type="date"
+                  aria-label="Report end date"
+                  value={reportFilter.endDate}
+                  onChange={(e) => setReportFilter((p) => ({ ...p, endDate: e.target.value }))}
+                  style={{ fontSize: '0.74rem', padding: '4px 6px' }}
+                />
+                <button type="button" onClick={() => loadData(reportFilter)} className="btn-outline-gold" style={{ padding: '5px 10px', fontSize: '0.74rem' }}>
+                  Apply Filter
+                </button>
+                <button type="button" onClick={handleExportCsv} className="btn-gold" style={{ padding: '6px 12px', fontSize: '0.76rem' }}>
+                  <Download size={14} /> Export Ledger CSV
+                </button>
+              </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', marginBottom: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '16px' }}>
               <div className="metric-card">
                 <div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Today Verified</div>
@@ -1265,6 +1361,15 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
                     GHS {Number(paymentReports?.verifiedRevenue?.monthly?.total || 0).toFixed(2)}
                   </div>
                   <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)' }}>{paymentReports?.verifiedRevenue?.monthly?.count || 0} txns</div>
+                </div>
+              </div>
+              <div className="metric-card">
+                <div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Quarterly / Term Verified</div>
+                  <div className="metric-value" style={{ fontSize: '1.2rem', color: '#38bdf8' }}>
+                    GHS {Number(paymentReports?.verifiedRevenue?.quarterly?.total || 0).toFixed(2)}
+                  </div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)' }}>{paymentReports?.verifiedRevenue?.quarterly?.count || 0} txns</div>
                 </div>
               </div>
               <div className="metric-card">

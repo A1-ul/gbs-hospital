@@ -68,6 +68,7 @@ export default function PatientPortalView({ onNavigateDetail }) {
   const { t, formatCurrency, activeLanguage, activeCountry } = useLocale();
   const [dossier, setDossier] = useState(null);
   const [providersData, setProvidersData] = useState(null);
+  const [clearanceInfo, setClearanceInfo] = useState(null);
   const [myTransactions, setMyTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -89,14 +90,16 @@ export default function PatientPortalView({ onNavigateDetail }) {
     setLoading(true);
     setError(null);
     try {
-      const [data, prov, txRes] = await Promise.all([
+      const [data, prov, txRes, clearance] = await Promise.all([
         api.getMyPatientDashboard(),
         api.getPaymentProviders().catch(() => null),
-        api.getPaymentTransactions('limit=30').catch(() => ({ transactions: [] }))
+        api.getPaymentTransactions('limit=30').catch(() => ({ transactions: [] })),
+        api.getPatientFinancialClearance('me').catch(() => null)
       ]);
       setDossier(data);
       setProvidersData(prov);
       setMyTransactions(Array.isArray(txRes?.transactions) ? txRes.transactions : (Array.isArray(txRes) ? txRes : []));
+      setClearanceInfo(clearance);
     } catch (err) {
       setError(err.message || 'Please sign in to view your personal Patient Health Portal.');
     } finally {
@@ -126,13 +129,27 @@ export default function PatientPortalView({ onNavigateDetail }) {
 
   const totalOutstandingBalance = bills.reduce((sum, b) => sum + Math.max(0, getBillBalance(b)), 0);
 
+  const activeMethods = (providersData?.methods || []).length > 0
+    ? providersData.methods
+    : [
+        { code: 'MTN_MOMO', label: 'MTN Mobile Money (024/054/055/059/025)' },
+        { code: 'TELECEL_CASH', label: 'Telecel Cash (020/050)' },
+        { code: 'AT_MONEY', label: 'AT Money (026/027/056/057)' },
+        { code: 'VISA', label: 'Visa Card (Hosted Checkout)' },
+        { code: 'MASTERCARD', label: 'Mastercard (Hosted Checkout)' },
+        { code: 'BANK_TRANSFER', label: 'Bank Transfer' },
+        { code: 'BANK_DEPOSIT', label: 'Bank Branch Deposit' }
+      ];
+
   const openCheckoutForBill = (bill) => {
     const bal = getBillBalance(bill);
+    const defaultOnlineMethod = activeMethods.find((m) => m.code === 'MTN_MOMO')?.code || activeMethods[0]?.code || 'BANK_DEPOSIT';
+    const defaultOfflineMethod = activeMethods.find((m) => m.code === 'BANK_DEPOSIT')?.code || activeMethods[0]?.code || 'BANK_DEPOSIT';
     setSelectedBill(bill);
     setActiveTx(null);
     setPayFeedback(null);
     setCheckoutForm({
-      paymentMethod: providersData?.automatedOnlineReady ? 'MTN_MOMO' : 'BANK_DEPOSIT',
+      paymentMethod: providersData?.automatedOnlineReady ? defaultOnlineMethod : defaultOfflineMethod,
       amount: bal.toFixed(2),
       phone: pat?.phone || '',
       bankName: 'GCB Bank',
@@ -353,7 +370,12 @@ export default function PatientPortalView({ onNavigateDetail }) {
                 <div className="metric-value" style={{ color: totalOutstandingBalance > 0 ? '#fbbf24' : '#10b981', fontSize: '1.3rem' }}>
                   GHS {totalOutstandingBalance.toFixed(2)}
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)' }}>{bills.length} statement(s)</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)' }}>
+                  {bills.length} statement(s) • Clearance:{' '}
+                  <strong style={{ color: clearanceInfo?.eligibleDischargeBillingClearance ? '#6ee7b7' : '#fcd34d' }}>
+                    {(clearanceInfo?.clearanceStatus || (totalOutstandingBalance <= 0 ? 'CLEARED' : 'OUTSTANDING_BALANCE')).replace(/_/g, ' ')}
+                  </strong>
+                </div>
               </div>
               <CreditCard size={20} style={{ color: totalOutstandingBalance > 0 ? '#fbbf24' : '#10b981' }} />
             </div>
@@ -462,13 +484,9 @@ export default function PatientPortalView({ onNavigateDetail }) {
                 <div>
                   <label style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Payment Method *</label>
                   <select value={checkoutForm.paymentMethod} onChange={(e) => setCheckoutForm({ ...checkoutForm, paymentMethod: e.target.value })}>
-                    <option value="MTN_MOMO">MTN Mobile Money (024/054/055/059/025)</option>
-                    <option value="TELECEL_CASH">Telecel Cash (020/050)</option>
-                    <option value="AT_MONEY">AT Money (026/027/056/057)</option>
-                    <option value="VISA">Visa Card (Hosted Checkout)</option>
-                    <option value="MASTERCARD">Mastercard (Hosted Checkout)</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                    <option value="BANK_DEPOSIT">Bank Branch Deposit</option>
+                    {activeMethods.map((m) => (
+                      <option key={m.code} value={m.code}>{m.label}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -527,7 +545,7 @@ export default function PatientPortalView({ onNavigateDetail }) {
                           <ExternalLink size={12} /> Official Checkout
                         </a>
                       )}
-                      {activeTx.status !== 'SUCCESSFUL' && activeTx.status !== 'CANCELLED' && (
+                      {!['SUCCESSFUL', 'CANCELLED', 'EXPIRED', 'FAILED', 'REFUNDED'].includes(activeTx.status) && (
                         <>
                           <button type="button" disabled={submitting} onClick={() => handleCheckPaymentStatus(activeTx.transactionRef)} className="btn-outline-gold" style={{ padding: '4px 10px', fontSize: '0.72rem' }}>
                             <RefreshCw size={12} /> Verify Status
@@ -536,6 +554,20 @@ export default function PatientPortalView({ onNavigateDetail }) {
                             <XCircle size={12} /> Cancel &amp; Switch
                           </button>
                         </>
+                      )}
+                      {['EXPIRED', 'FAILED', 'CANCELLED'].includes(activeTx.status) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const alt = activeMethods.find((m) => m.code !== activeTx.paymentMethod)?.code || activeMethods[0]?.code || 'BANK_DEPOSIT';
+                            setCheckoutForm((p) => ({ ...p, paymentMethod: alt }));
+                            setActiveTx(null);
+                          }}
+                          className="btn-gold"
+                          style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                        >
+                          Retry With Alternative Method
+                        </button>
                       )}
                       {activeTx.status === 'SUCCESSFUL' && (
                         <button type="button" onClick={() => handleViewReceipt(activeTx.transactionRef)} className="btn-gold" style={{ padding: '4px 10px', fontSize: '0.72rem' }}>

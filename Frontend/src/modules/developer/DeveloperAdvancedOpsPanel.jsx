@@ -699,10 +699,56 @@ export default function DeveloperAdvancedOpsPanel({ onStatusMsg }) {
               Designated GBS Developer MoMo Destination: <strong style={{ color: '#fff', fontFamily: 'var(--font-mono)' }}>{paymentsOverview?.developerDestination?.phone || '0554594193'}</strong> • Only verified SUCCESSFUL payments count as confirmed revenue • Full secret API keys are never displayed.
             </p>
           </div>
-          <button type="button" onClick={handleExportDevPaymentsCsv} className="btn-outline-gold" style={{ fontSize: '0.75rem', padding: '5px 10px' }}>
-            <Download size={13} /> Export Revenue CSV
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              disabled={Boolean(remoteBusy)}
+              onClick={() =>
+                executeRemoteOp(
+                  'reconcile_batch',
+                  () => api.reconcilePendingPayments({ limit: 40 }),
+                  'Open pending payment transactions reconciled against gateways.'
+                )
+              }
+              className="btn-outline-gold"
+              style={{ fontSize: '0.75rem', padding: '5px 10px', borderColor: '#38bdf8', color: '#38bdf8' }}
+            >
+              Reconcile Pending Queue
+            </button>
+            <button type="button" onClick={handleExportDevPaymentsCsv} className="btn-outline-gold" style={{ fontSize: '0.75rem', padding: '5px 10px' }}>
+              <Download size={13} /> Export Revenue CSV
+            </button>
+          </div>
         </div>
+
+        {/* Dynamic Payment Method Availability Toggles (Developer Only, Zero Secrets) */}
+        {Array.isArray(paymentsOverview?.configuredMethods) && paymentsOverview.configuredMethods.length > 0 && (
+          <div style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '8px', background: 'rgba(6,12,24,0.65)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: '0.72rem', color: 'var(--gold-300)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '8px' }}>
+              Enabled Checkout Payment Methods (Developer Controlled)
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {paymentsOverview.configuredMethods.map((m) => (
+                <button
+                  key={m.code}
+                  type="button"
+                  disabled={Boolean(remoteBusy)}
+                  onClick={() =>
+                    executeRemoteOp(
+                      `pm_${m.code}`,
+                      () => api.updateDeveloperPaymentMethods({ methods: { [m.code]: !m.enabled } }),
+                      `${m.label} ${!m.enabled ? 'ENABLED' : 'DISABLED'} across hospital checkouts.`
+                    )
+                  }
+                  className={m.enabled ? 'btn-gold' : 'btn-outline-gold'}
+                  style={{ fontSize: '0.7rem', padding: '4px 10px' }}
+                >
+                  {m.label}: {m.enabled ? 'ON' : 'OFF'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Masked Gateway Credentials & Mode Strip */}
         {paymentsOverview?.gatewayHealth?.gateways && (
@@ -910,7 +956,26 @@ export default function DeveloperAdvancedOpsPanel({ onStatusMsg }) {
                       {wh.signatureValid ? 'VALID' : 'INVALID'}
                     </td>
                     <td style={{ fontSize: '0.7rem' }}>
-                      {wh.duplicateIgnored ? 'DUPLICATE IGNORED' : wh.status}
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span>{wh.duplicateIgnored ? 'DUPLICATE IGNORED' : wh.status}</span>
+                        {wh.signatureValid && (!wh.processed || wh.status === 'FAILED') && (
+                          <button
+                            type="button"
+                            disabled={Boolean(remoteBusy)}
+                            onClick={() =>
+                              executeRemoteOp(
+                                `wh_retry_${wh.id}`,
+                                () => api.retryPaymentWebhook(wh.id),
+                                `Retried verified webhook ${wh.eventId}.`
+                              )
+                            }
+                            className="btn-outline-gold"
+                            style={{ padding: '2px 7px', fontSize: '0.66rem' }}
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
