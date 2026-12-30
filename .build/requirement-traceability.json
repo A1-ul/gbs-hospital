@@ -1314,8 +1314,27 @@
         "Backend/tests/phase52.phase3_admin_onboarding_entries_ledger.test.js",
         "Frontend/tests/smoke.roles-and-dashboards.test.js"
       ]
+    },
+    {
+      "id": "REQ-F2-PWA-INSTALL-001",
+      "blueprintSection": "Folder 2 Page 1 — Cross-Device Installable App (Main Login Page) & Automatic Live Upgrades",
+      "feature": "Cross-device installable PWA (sw.js network-first + zero /api/ caching + auto skipWaiting/claim, pwa.install.js, manifest.json, Backend no-cache headers, prominent Install App button + upgrade banner + cross-device guide on MainLoginPage)",
+      "phase": "FOLDER_2_PHASE_2_2",
+      "implementationStatus": "COMPLETE",
+      "status": "Verified",
+      "files": [
+        "Frontend/public/sw.js",
+        "Frontend/public/manifest.json",
+        "Frontend/index.html",
+        "Frontend/src/services/pwa.install.js",
+        "Frontend/src/main.jsx",
+        "Frontend/src/components/MainLoginPage.jsx",
+        "Backend/src/app.js",
+        "Frontend/tests/pwa.install.test.js",
+        "Backend/tests/phase53.folder2_pwa_headers_and_production_data.test.js"
+      ]
     }
   ],
-  "lastUpdated": "2026-12-29T23:00:12.286Z",
-  "trackedEntriesCount": 88
+  "lastUpdated": "2026-12-30T00:43:47.681Z",
+  "trackedEntriesCount": 89
 }

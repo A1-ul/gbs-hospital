@@ -1,12 +1,16 @@
 {
+  "id": "/",
   "name": "GBS Hospital Management System",
   "short_name": "GBS Hospital",
   "description": "Enterprise Hospital Management System — Clinical Care, Pharmacy, Laboratory, Radiology, Wards, Billing, NHIS, Emergency, and Patient Portal.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#091830",
   "theme_color": "#091830",
+  "prefer_related_applications": false,
   "categories": ["medical", "healthcare", "productivity"],
   "icons": [
     {
@@ -16,16 +20,40 @@
       "purpose": "any"
     },
     {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/gbs-official-logo.png",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Main Login & Role Portals",
+      "short_name": "Login",
+      "url": "/"
+    },
+    {
+      "name": "Patient Self-Service Portal",
+      "short_name": "Patient Portal",
+      "url": "/?module=PATIENT_PORTAL"
     }
   ]
 }

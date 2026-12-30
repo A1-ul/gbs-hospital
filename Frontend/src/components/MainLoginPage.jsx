@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Lock, Mail, AlertCircle, CheckCircle, Check, Zap, KeyRound,
-  ArrowLeft, Globe, Languages, Sun, Moon, Contrast, Activity, Shield, Video
+  ArrowLeft, Globe, Languages, Sun, Moon, Contrast, Activity, Shield, Video,
+  Download, Smartphone, RefreshCw, X
 } from 'lucide-react';
 import RolePresentationVoiceAssistant from './RolePresentationVoiceAssistant';
 import { api } from '../services/api.service';
 import { connectionManager, CONNECTION_STATES } from '../services/connection.manager';
+import { pwaInstaller } from '../services/pwa.install';
 import { ROLES, ROLE_CATEGORIES } from './Header';
 import { useLocale } from '../context/LocaleContext';
 import { useTheme } from '../context/ThemeContext';
@@ -57,18 +59,36 @@ export default function MainLoginPage({
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
   const [connState, setConnState] = useState(() => connectionManager.getState());
+  const [pwaState, setPwaState] = useState(() => pwaInstaller.getState());
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [installNotice, setInstallNotice] = useState('');
   const [showWalkthroughGuide, setShowWalkthroughGuide] = useState(false);
 
   // Discreet Hidden Developer Entry on Main Login Page (zero public UI exposure)
   const logoTapRef = useRef({ count: 0, lastAt: 0 });
 
   useEffect(() => {
-    const unsub = connectionManager.subscribe((next) => setConnState(next));
+    const unsubConn = connectionManager.subscribe((next) => setConnState(next));
+    const unsubPwa = pwaInstaller.subscribe((next) => setPwaState(next));
     connectionManager.start();
+    pwaInstaller.init();
     return () => {
-      if (typeof unsub === 'function') unsub();
+      if (typeof unsubConn === 'function') unsubConn();
+      if (typeof unsubPwa === 'function') unsubPwa();
     };
   }, []);
+
+  const handleInstallAppClick = async () => {
+    setInstallNotice('');
+    const result = await pwaInstaller.triggerInstall();
+    if (result?.outcome === 'accepted') {
+      setInstallNotice('GBS Hospital App installed cleanly on your device. Future upgrades sync automatically.');
+    } else if (result?.outcome === 'already_installed') {
+      setInstallNotice('GBS Hospital App is already installed and connected to automatic live upgrades.');
+    } else if (result?.outcome === 'manual_guide') {
+      setShowInstallGuide(true);
+    }
+  };
 
   // Discreet keyboard shortcut (Ctrl+Shift+Alt+D) on Main Login Page
   useEffect(() => {
@@ -382,6 +402,70 @@ export default function MainLoginPage({
             <Activity size={12} />
             {connLabel}
           </button>
+
+          {/* Mandatory Cross-Device Install App Control on Main Login Page */}
+          {pwaState.isInstalled ? (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '5px 10px',
+                borderRadius: '999px',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: '1px solid rgba(52, 211, 153, 0.6)',
+                color: '#34d399'
+              }}
+            >
+              <CheckCircle size={12} /> App Installed
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={handleInstallAppClick}
+              data-testid="install-app-btn"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '999px',
+                fontSize: '0.74rem',
+                fontWeight: 800,
+                background: 'linear-gradient(135deg, #C29B4F 0%, #E7CF88 100%)',
+                border: '1px solid #E7CF88',
+                color: '#091830',
+                cursor: 'pointer',
+                boxShadow: '0 2px 10px rgba(194, 155, 79, 0.35)'
+              }}
+            >
+              <Download size={13} /> Install App
+            </button>
+          )}
+
+          {pwaState.updateAvailable && (
+            <button
+              type="button"
+              onClick={() => pwaInstaller.applyPendingUpgrade()}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '5px 10px',
+                borderRadius: '999px',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                background: 'rgba(56, 189, 248, 0.18)',
+                border: '1px solid #38bdf8',
+                color: '#7dd3fc',
+                cursor: 'pointer'
+              }}
+            >
+              <RefreshCw size={12} /> Upgrade Ready — Tap to Refresh
+            </button>
+          )}
 
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: '#E7CF88' }}>
             <Languages size={14} />
@@ -1085,6 +1169,131 @@ export default function MainLoginPage({
         facilityBranding={facilityBranding}
         isDemoSession={demoModeEnabled}
       />
+
+      {/* Live Install Confirmation Toast */}
+      {installNotice && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: '18px',
+            right: '18px',
+            zIndex: 60,
+            maxWidth: '380px',
+            padding: '12px 16px',
+            borderRadius: '10px',
+            background: '#091830',
+            border: '1.5px solid #C29B4F',
+            color: '#F7F5EF',
+            fontSize: '0.8rem',
+            boxShadow: '0 10px 30px rgba(0,0,0,0.65)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px'
+          }}
+        >
+          <CheckCircle size={16} style={{ color: '#34d399', flexShrink: 0 }} />
+          <span>{installNotice}</span>
+          <button
+            type="button"
+            aria-label="Close notice"
+            onClick={() => setInstallNotice('')}
+            style={{ background: 'transparent', border: 'none', color: '#E7CF88', cursor: 'pointer', padding: '2px' }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Cross-Device Install App Guide Modal (iOS Safari / Desktop / Android) */}
+      {showInstallGuide && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Install GBS Hospital App"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 70,
+            background: 'rgba(6, 12, 24, 0.82)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '460px',
+              background: '#091830',
+              border: '1.5px solid #C29B4F',
+              borderRadius: '14px',
+              padding: '22px',
+              color: '#F7F5EF',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.75)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Smartphone size={18} style={{ color: '#E7CF88' }} />
+                <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#E7CF88' }}>Install GBS Hospital App</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close install guide"
+                onClick={() => setShowInstallGuide(false)}
+                style={{ background: 'transparent', border: 'none', color: '#E7CF88', cursor: 'pointer' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: '#BAA479', lineHeight: 1.5 }}>
+              Install the full GBS Hospital Management System directly on your phone, tablet, or computer. It stays connected to live hospital records and upgrades automatically whenever new versions are published.
+            </p>
+            <div style={{ background: 'rgba(15, 27, 49, 0.9)', border: '1px solid rgba(194, 155, 79, 0.35)', borderRadius: '10px', padding: '14px', fontSize: '0.8rem', lineHeight: 1.65 }}>
+              {pwaState.platform === 'ios' ? (
+                <>
+                  <strong style={{ color: '#E7CF88' }}>On iPhone / iPad (Safari):</strong>
+                  <ol style={{ margin: '6px 0 0', paddingLeft: '18px' }}>
+                    <li>Tap the <strong>Share</strong> icon in Safari’s bottom toolbar.</li>
+                    <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+                    <li>Tap <strong>Add</strong> — GBS Hospital opens full-screen and updates automatically.</li>
+                  </ol>
+                </>
+              ) : pwaState.platform === 'android' ? (
+                <>
+                  <strong style={{ color: '#E7CF88' }}>On Android (Chrome / Edge):</strong>
+                  <ol style={{ margin: '6px 0 0', paddingLeft: '18px' }}>
+                    <li>Tap the browser menu (<strong>⋮</strong>) in the top-right corner.</li>
+                    <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+                    <li>Confirm <strong>Install</strong> — updates arrive automatically.</li>
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <strong style={{ color: '#E7CF88' }}>On Windows / macOS / Linux (Chrome / Edge):</strong>
+                  <ol style={{ margin: '6px 0 0', paddingLeft: '18px' }}>
+                    <li>Click the <strong>Install</strong> icon on the right side of the browser address bar (or open Menu → <strong>Cast, save, and share → Install page as app</strong>).</li>
+                    <li>Click <strong>Install</strong> to launch GBS Hospital as a standalone desktop app with automatic upgrades.</li>
+                  </ol>
+                </>
+              )}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '14px' }}>
+              <button
+                type="button"
+                onClick={() => setShowInstallGuide(false)}
+                className="btn-gold"
+                style={{ padding: '7px 16px', fontSize: '0.8rem', fontWeight: 700 }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -643,3 +643,29 @@ test('28. Phase 3 Admin Onboarding-to-Current-Date Entries Ledger & Step 7 Drop-
   assert.ok(mainLoginSrc.includes('connectionManager.start()'), 'MainLoginPage must start connectionManager on mount');
   assert.ok(mainLoginSrc.includes('connState?.overallStatus') && !mainLoginSrc.includes('connState?.state'), 'MainLoginPage must read connState.overallStatus instead of undefined connState.state');
 });
+
+test('29. Folder 2 Cross-Device Installable PWA: MainLoginPage Install App, auto-upgrade sw.js, no-cache Backend headers & zero blueprint asset in public/', () => {
+  const mainLoginSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'MainLoginPage.jsx'), 'utf8');
+  const mainJsxSrc = fs.readFileSync(path.join(SRC_DIR, 'main.jsx'), 'utf8');
+  const indexHtml = fs.readFileSync(path.resolve(SRC_DIR, '..', 'index.html'), 'utf8');
+  const backendAppSrc = fs.readFileSync(path.resolve(SRC_DIR, '..', '..', 'Backend', 'src', 'app.js'), 'utf8');
+
+  assert.ok(mainLoginSrc.includes('Install App') && mainLoginSrc.includes('handleInstallAppClick'), 'MainLoginPage must expose prominent Install App button');
+  assert.ok(mainLoginSrc.includes('Upgrade Ready') && mainLoginSrc.includes('applyPendingUpgrade'), 'MainLoginPage must support automatic live Render upgrade prompt');
+  assert.ok(mainJsxSrc.includes('initPwaSupport()'), 'main.jsx must register PWA installer & Service Worker at boot');
+  assert.ok(indexHtml.includes('apple-mobile-web-app-capable') && indexHtml.includes('manifest.json'), 'index.html must include cross-device PWA meta tags & manifest link');
+  assert.ok(backendAppSrc.includes('Service-Worker-Allowed') && backendAppSrc.includes('no-cache, no-store, must-revalidate'), 'Backend app.js must serve sw.js & manifest.json with strict no-cache auto-upgrade headers');
+
+  // Folder 2 Page 19 rule: Do not include blueprint image inside the deployed system public folder
+  const publicDir = path.resolve(SRC_DIR, '..', 'public');
+  const walk = (d, out = []) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p, out);
+      else out.push(e.name.toLowerCase());
+    }
+    return out;
+  };
+  const publicNames = walk(publicDir);
+  assert.equal(publicNames.some((n) => n.includes('blueprint')), false, 'System blueprint image must NOT be bundled inside Frontend/public/');
+});

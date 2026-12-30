@@ -630,3 +630,28 @@ Verified directly against the official **GBS Hospital Management System Master B
   - `https://gbs-hospital-system.onrender.com/`: Main Login Page rendered cleanly over HTTPS; **19/19 images loaded** (`0` broken, including official lossless GBS Crest logo & real-life portraits); **32/32 network requests `200/304`**; **0 console errors**; Mobile `390×844` layout **`0px` horizontal overflow**.
 - **GitHub Actions CI:** Run `#52636043896` **100% PASSED** (`52/52` Backend Jest suites / `434/434` tests + `61/61` Frontend tests).
 - **Exact Next Step:** Ready to proceed to **Folder 4 — Phase 4.1 (`4.DATA MIGRATION ENGINE`)** (or optionally upgrade Neon / CI to PostgreSQL 18 + fix the minor unauthenticated top-left pill badge on `MainLoginPage.jsx`).
+
+
+### [2026-12-30] Folder 2 — Phase 2.1: Cross-Device Installable PWA (`Install App` on Main Login Page + Automatic Live-Upgrade Service Worker)
+- **Status:** `COMPLETE & VERIFIED`
+- **What Was Built:**
+  - Created `Frontend/public/sw.js`: Network-first production Service Worker (`skipWaiting` + `clients.claim`, clears stale shell caches on activation, strictly **never caches `/api/` responses** so installed devices stay 100% live on PostgreSQL, and automatically upgrades whenever Render deploys).
+  - Created `Frontend/src/services/pwa.install.js`: Captures `beforeinstallprompt`, detects standalone installed mode & platform (`ios`/`android`/`desktop`), registers `/sw.js` with `updateViaCache: 'none'`, polls for live upgrades on focus/visibility/15m interval, and triggers seamless auto-refresh on controller upgrade.
+  - Upgraded `Frontend/public/manifest.json` (`id`, `scope`, `display: standalone`, `any` + `maskable` icons, shortcuts), `Frontend/index.html` (Apple/Android mobile-web-app meta tags), `Backend/src/app.js` (`Cache-Control: no-cache, no-store, must-revalidate` + `Service-Worker-Allowed: /` for `/sw.js`, `/manifest.json`, and `index.html`), `Frontend/src/main.jsx` (`initPwaSupport()`), and `Frontend/src/i18n/phraseCatalog.js` (10-language PWA labels).
+  - Added prominent **`Install App`** button, **`App Installed`** standalone badge, **`Upgrade Ready — Tap to Refresh`** banner, and cross-device installation guide modal directly on `Frontend/src/components/MainLoginPage.jsx`.
+- **Verification Results:**
+  - **Frontend Vite Production Build:** **PASSED (`1,628` modules transformed, `0` errors)**.
+  - **Frontend Automated Tests (`npm test`):** **PASSED (`61/61` tests, `0` failures, `0` hover tooltips, `0` native popups)**.
+- **Exact Next Step:** **Folder 2 — Phase 2.2** (Automated `pwa.install.test.js` unit suite + Smoke Test #29 + Backend `sw.js`/`manifest.json` header verification) upon user approval.
+
+
+### [2026-12-30] Folder 2 — Phase 2.2: Automated PWA / Auto-Upgrade Verification & Backend Header Tests
+- **Status:** `COMPLETE & VERIFIED`
+- **What Was Built & Verified:**
+  - Created `Frontend/tests/pwa.install.test.js` (`5/5` tests covering platform/standalone detection, `beforeinstallprompt` native install capture, iOS Safari `manual_guide` fallback, `/sw.js` `updateViaCache: 'none'` + `SKIP_WAITING` + `controllerchange` auto-reload, and `public/` + `dist/` `sw.js` / `manifest.json` integrity with zero `/api/` caching).
+  - Added Frontend **Smoke Test #29** in `Frontend/tests/smoke.roles-and-dashboards.test.js` locking `Install App` on `MainLoginPage.jsx`, `initPwaSupport()` in `main.jsx`, PWA meta tags in `index.html`, Backend `no-cache` headers, and zero blueprint image inside `Frontend/public/`.
+  - Created `Backend/tests/phase53.folder2_pwa_headers_and_production_data.test.js` (`3/3` tests verifying HTTP `200` + `Cache-Control: no-cache` + `Service-Worker-Allowed: /` on `/sw.js`, `/manifest.json`, and `/`).
+- **Verification Results:**
+  - **Frontend Automated Tests (`npm test`):** **PASSED (`67/67` tests: `29` smoke + `38` unit, `0` failures)**.
+  - **Backend Jest (`phase0`, `phase39`, `phase53`):** **PASSED (`3/3` suites, `8/8` tests, `0` failures)** — total Backend suites: **`53`** (`437` tests).
+- **Exact Next Step:** **Folder 2 — Phase 2.3** (Commit & push to GitHub `main`, verify PostgreSQL 18 CI green, verify Render auto-deploy, and verify live **`Install App`**, registered `/sw.js`, and **`System Online`** on `https://gbs-hospital-system.onrender.com`) upon user approval.

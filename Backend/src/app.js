@@ -364,10 +364,22 @@ const frontendDistPath = path.resolve(__dirname, "../../Frontend/dist");
 const frontendIndexHtml = path.join(frontendDistPath, "index.html");
 
 if (fs.existsSync(frontendDistPath)) {
-  app.use(express.static(frontendDistPath));
+  // Always serve Service Worker, Web App Manifest, and index.html with no-cache so installed PWAs auto-upgrade immediately
+  app.use(express.static(frontendDistPath, {
+    setHeaders: (res, filePath) => {
+      const base = path.basename(filePath);
+      if (base === "sw.js") {
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+        res.setHeader("Service-Worker-Allowed", "/");
+      } else if (base === "manifest.json" || base === "index.html") {
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      }
+    }
+  }));
 
   app.get(/^\/(?!api\/).*/, (req, res, next) => {
     if (fs.existsSync(frontendIndexHtml)) {
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
       return res.sendFile(frontendIndexHtml);
     }
     return next();

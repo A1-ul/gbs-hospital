@@ -22,10 +22,10 @@
   "frontendMissingImages": 0,
   "frontendUnusedImages": 0,
   "frontendSrcLocalhostRefs": 0,
-  "frontendAutomatedSmokeTests": 28,
-  "frontendTotalAutomatedTests": 61,
-  "backendJestSuites": 52,
-  "backendTotalVerifiedTests": 434,
+  "frontendAutomatedSmokeTests": 29,
+  "frontendTotalAutomatedTests": 67,
+  "backendJestSuites": 53,
+  "backendTotalVerifiedTests": 437,
   "mainLoginPageWithHiddenDeveloper": "Frontend/src/components/MainLoginPage.jsx",
   "roleWalkthroughsAndAiVoiceAssistant": "Frontend/src/components/RolePresentationVoiceAssistant.jsx",
   "organizedAllTabsDirectory": "Frontend/src/components/AllTabsNavigatorModal.jsx",
@@ -44,12 +44,15 @@
     "PAYMENT_GATEWAY"
   ],
   "conflictsRemaining": [],
-  "lastVerified": "2026-12-29T23:06:22.417Z",
+  "lastVerified": "2026-12-30T00:43:47.681Z",
   "permanentAiEngineeringRules": "AI_ENGINEERING/GBS_PERMANENT_RULES.md",
   "administratorTenantManageRemoved": true,
   "unreferencedCoreDuplicatesRemoved": 6,
   "fullSystemDomI18nEngine": "Frontend/src/i18n/domTranslator.js",
   "frontendModulesWithUseLocale": "15/15",
   "adminOnboardingEntriesLedgerApi": "GET /api/v1/admin/entries-ledger",
-  "step7DropListOnlyRoleCountsVerified": true
+  "step7DropListOnlyRoleCountsVerified": true,
+  "pwaServiceWorker": "Frontend/public/sw.js",
+  "pwaInstallerService": "Frontend/src/services/pwa.install.js",
+  "mainLoginInstallAppButton": true
 }
