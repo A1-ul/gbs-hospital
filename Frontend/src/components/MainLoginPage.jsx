@@ -64,6 +64,7 @@ export default function MainLoginPage({
 
   useEffect(() => {
     const unsub = connectionManager.subscribe((next) => setConnState(next));
+    connectionManager.start();
     return () => {
       if (typeof unsub === 'function') unsub();
     };
@@ -218,12 +219,23 @@ export default function MainLoginPage({
     }
   };
 
+  const liveConnStatus = connState?.overallStatus || CONNECTION_STATES.CHECKING;
   const connColor =
-    connState?.state === CONNECTION_STATES.ONLINE
+    liveConnStatus === CONNECTION_STATES.ONLINE
       ? '#34d399'
-      : connState?.state === CONNECTION_STATES.DEGRADED
-        ? '#fbbf24'
-        : '#f87171';
+      : liveConnStatus === CONNECTION_STATES.CHECKING
+        ? '#38bdf8'
+        : liveConnStatus === CONNECTION_STATES.DEGRADED
+          ? '#fbbf24'
+          : '#f87171';
+  const connLabel =
+    liveConnStatus === CONNECTION_STATES.ONLINE
+      ? 'System Online'
+      : liveConnStatus === CONNECTION_STATES.CHECKING
+        ? 'Connecting...'
+        : liveConnStatus === CONNECTION_STATES.DEGRADED
+          ? 'Reconnecting'
+          : 'Offline';
 
   const isSignUp = mode === 'signup';
   const isForgot = mode === 'forgot';
@@ -350,7 +362,9 @@ export default function MainLoginPage({
 
         {/* Live Status, Language, Country & Theme Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span
+          <button
+            type="button"
+            onClick={() => connectionManager.checkNow()}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -361,16 +375,13 @@ export default function MainLoginPage({
               fontWeight: 700,
               background: 'rgba(15, 27, 49, 0.9)',
               border: `1px solid ${connColor}`,
-              color: connColor
+              color: connColor,
+              cursor: 'pointer'
             }}
           >
             <Activity size={12} />
-            {connState?.state === CONNECTION_STATES.ONLINE
-              ? 'System Online'
-              : connState?.state === CONNECTION_STATES.DEGRADED
-                ? 'Reconnecting'
-                : 'Offline'}
-          </span>
+            {connLabel}
+          </button>
 
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: '#E7CF88' }}>
             <Languages size={14} />

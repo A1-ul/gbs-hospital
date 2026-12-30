@@ -637,4 +637,9 @@ test('28. Phase 3 Admin Onboarding-to-Current-Date Entries Ledger & Step 7 Drop-
   assert.ok(execView.includes('Complete System Entries Ledger (Day of Onboarding to Current Date)'), 'ExecutiveAdminBiView must render the onboarding-to-current-date entries ledger');
   assert.ok(execView.includes('handleToggleRoleCountsList') && execView.includes('Check Registered Users by Role'), 'ExecutiveAdminBiView must keep per-role counts behind explicit Step 7 drop-list button click');
   assert.ok(execView.includes('handleExportLedgerCsv'), 'ExecutiveAdminBiView must provide CSV export for Admin auditing');
+
+  // Lock truthful MainLoginPage connectionManager.start() + overallStatus pill (no false Offline flash)
+  const mainLoginSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'MainLoginPage.jsx'), 'utf8');
+  assert.ok(mainLoginSrc.includes('connectionManager.start()'), 'MainLoginPage must start connectionManager on mount');
+  assert.ok(mainLoginSrc.includes('connState?.overallStatus') && !mainLoginSrc.includes('connState?.state'), 'MainLoginPage must read connState.overallStatus instead of undefined connState.state');
 });
