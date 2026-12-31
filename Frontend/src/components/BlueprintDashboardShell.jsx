@@ -3,7 +3,8 @@ import {
   Home, Users, Stethoscope, CreditCard, BarChart3, Settings, ShieldCheck,
   Bell, HelpCircle, Menu, Sun, Moon, Contrast, Calendar, Clock, Maximize2,
   Minimize2, UserPlus, FilePlus2, FileSpreadsheet, ClipboardList, Activity,
-  CheckCircle2, ArrowRight, Database, Server, Wifi, ChevronRight
+  CheckCircle2, ArrowRight, Database, Server, Wifi, ChevronRight, ChevronDown,
+  Globe, Languages, Type, Video, LogOut, LogIn, Layers, Phone, Mic, ChevronUp
 } from 'lucide-react';
 import { connectionManager, CONNECTION_STATES } from '../services/connection.manager';
 import { offlineStore } from '../services/offline.store';
@@ -13,78 +14,160 @@ import { useTheme } from '../context/ThemeContext';
 const ROLE_DIRECTION_GUIDES = Object.freeze({
   ADMINISTRATOR: {
     heading: 'Hospital Administrator Guide',
-    summary: 'Manage staff accounts, review new registrations, set up hospital attendance rules, monitor payments, and check daily hospital performance.',
-    quickRoute: 'EXECUTIVE_BI'
+    summary: 'Manage staff accounts, review new registrations, set up attendance rules, monitor billing, and check daily performance.',
+    quickRoute: 'EXECUTIVE_BI',
+    departments: [
+      { key: 'EXECUTIVE_BI', label: 'Executive & Staff Governance' },
+      { key: 'HR', label: 'Staff, Shifts & Attendance' },
+      { key: 'BILLING', label: 'Billing & Payments' },
+      { key: 'PATIENTS', label: 'Patients & Folders' },
+      { key: 'OPERATIONS_HUB', label: 'Meetings, Docs & Facility' }
+    ]
   },
   HOSPITAL_DIRECTOR: {
     heading: 'Hospital Director Guide',
-    summary: 'Review hospital-wide occupancy, clinical operations, revenue trends, and quality audits across every department.',
-    quickRoute: 'EXECUTIVE_BI'
+    summary: 'Review hospital-wide bed occupancy, clinical outcomes, revenue trends, and quality audits across departments.',
+    quickRoute: 'EXECUTIVE_BI',
+    departments: [
+      { key: 'EXECUTIVE_BI', label: 'Director BI & KPIs' },
+      { key: 'QUALITY', label: 'Safety & Quality Checks' },
+      { key: 'BILLING', label: 'Finance & NHIS Revenue' },
+      { key: 'OPERATIONS_HUB', label: 'Clinical Boards & Docs' }
+    ]
   },
   DOCTOR: {
     heading: 'Medical Doctor Guide',
-    summary: 'Select a checked-in patient, review triage vitals, record diagnosis notes, prescribe medicines, and order lab or scan tests.',
-    quickRoute: 'CLINICAL'
+    summary: 'Open checked-in patients, review triage vitals, save diagnosis notes, prescribe medicines, and order lab or scan tests.',
+    quickRoute: 'CLINICAL',
+    departments: [
+      { key: 'CLINICAL', label: 'Doctor Consultation & OPD' },
+      { key: 'PATIENTS', label: 'Patients & Medical Folders' },
+      { key: 'WARDS', label: 'Wards & Admitted Patients' },
+      { key: 'LABORATORY', label: 'Lab Orders & Results' },
+      { key: 'RADIOLOGY', label: 'X-Rays, CT & MRI Scans' },
+      { key: 'PHARMACY', label: 'Prescriptions & Medicines' }
+    ]
   },
   SURGEON: {
     heading: 'Surgeon Guide',
-    summary: 'Review operating theatre schedules, complete WHO safety checklists, record anesthesia & operation notes, and track recovery.',
-    quickRoute: 'SURGERY'
+    summary: 'Manage operating room schedules, complete WHO safety checklists, write operative notes, and monitor post-op recovery.',
+    quickRoute: 'SURGERY',
+    departments: [
+      { key: 'SURGERY', label: 'Surgery & Operating Rooms' },
+      { key: 'WARDS', label: 'Inpatient Wards & Recovery' },
+      { key: 'ICU', label: 'ICU Live Telemetry' },
+      { key: 'BLOOD_BANK', label: 'Blood Bank & Cross-Match' }
+    ]
   },
   NURSE: {
     heading: 'Nurse Guide',
-    summary: 'Record walk-in triage vitals (BP, temperature, NEWS2), manage ward bed care charts, and coordinate patient medication rounds.',
-    quickRoute: 'CLINICAL'
+    summary: 'Record triage vitals (BP, temperature, NEWS2), manage ward care charts, and coordinate patient medication rounds.',
+    quickRoute: 'CLINICAL',
+    departments: [
+      { key: 'CLINICAL', label: 'Nurse Triage & OPD Queue' },
+      { key: 'WARDS', label: 'Wards & Bed Matrix' },
+      { key: 'ICU', label: 'ICU Vitals Monitor' },
+      { key: 'EMERGENCY', label: 'Emergency Triage Bays' }
+    ]
   },
   PHARMACIST: {
     heading: 'Pharmacist Guide',
-    summary: 'Verify doctor prescriptions, hand out medicines safely using FEFO expiry checks, and restock low formulary batches.',
-    quickRoute: 'PHARMACY'
+    summary: 'Verify doctor prescriptions, dispense medicines safely with FEFO checks, and restock low formulary batches.',
+    quickRoute: 'PHARMACY',
+    departments: [
+      { key: 'PHARMACY', label: 'Pharmacy & Dispensing' },
+      { key: 'PROCUREMENT', label: 'Supplies & Purchasing' },
+      { key: 'CLINICAL', label: 'OPD Prescriptions' }
+    ]
   },
   LAB_TECHNICIAN: {
     heading: 'Lab Technician Guide',
-    summary: 'Collect barcoded patient samples, run diagnostic lab panels, flag panic values immediately, and publish signed results.',
-    quickRoute: 'LABORATORY'
+    summary: 'Collect barcoded patient samples, run diagnostic lab panels, flag panic values, and publish verified lab results.',
+    quickRoute: 'LABORATORY',
+    departments: [
+      { key: 'LABORATORY', label: 'Laboratory & Pathology' },
+      { key: 'BLOOD_BANK', label: 'Blood Bank & Screening' },
+      { key: 'CLINICAL', label: 'Incoming Doctor Orders' }
+    ]
   },
   RADIOLOGIST: {
     heading: 'Radiologist Guide',
-    summary: 'Review STAT imaging requests, record X-Ray/CT/MRI/Ultrasound studies, and sign diagnostic imaging reports.',
-    quickRoute: 'RADIOLOGY'
+    summary: 'Process STAT X-ray, CT, MRI, and ultrasound imaging studies and publish signed radiology reports.',
+    quickRoute: 'RADIOLOGY',
+    departments: [
+      { key: 'RADIOLOGY', label: 'Radiology & PACS Scans' },
+      { key: 'CLINICAL', label: 'Doctor Scan Orders' },
+      { key: 'EMERGENCY', label: 'Emergency STAT Imaging' }
+    ]
   },
   DENTIST: {
     heading: 'Dentist Guide',
-    summary: 'Open the 32-tooth FDI dental chart, record oral checkups, plan dental procedures, and review dental follow-ups.',
-    quickRoute: 'DENTAL'
+    summary: 'Open the 32-tooth FDI dental chart, record oral treatments and procedures, and manage dental visits.',
+    quickRoute: 'DENTAL',
+    departments: [
+      { key: 'DENTAL', label: 'Dental Clinic & Chart' },
+      { key: 'PATIENTS', label: 'Patient MPI & Folders' },
+      { key: 'BILLING', label: 'Dental Billing' }
+    ]
   },
   EYE_DOCTOR: {
     heading: 'Eye Doctor Guide',
-    summary: 'Record visual acuity (OD/OS), check eye pressure for glaucoma alerts, issue lens prescriptions, and plan eye care.',
-    quickRoute: 'EYE_CLINIC'
+    summary: 'Record Snellen visual acuity (OD/OS), check eye pressure for glaucoma alerts, and issue refraction prescriptions.',
+    quickRoute: 'EYE_CLINIC',
+    departments: [
+      { key: 'EYE_CLINIC', label: 'Eye Clinic & Refraction' },
+      { key: 'PATIENTS', label: 'Patient MPI & Folders' },
+      { key: 'BILLING', label: 'Optometry Billing' }
+    ]
   },
   RECEPTIONIST: {
     heading: 'Front Desk Receptionist Guide',
-    summary: 'Register new patients, search existing folders in the Master Patient Index, check in visitors, and guide them to OPD.',
-    quickRoute: 'PATIENTS'
+    summary: 'Register new patients, search existing hospital folders, issue check-in tokens, and direct visitors smoothly.',
+    quickRoute: 'PATIENTS',
+    departments: [
+      { key: 'PATIENTS', label: 'Register Patient & MPI' },
+      { key: 'CLINICAL', label: 'OPD Check-In Queue' },
+      { key: 'BILLING', label: 'Front Desk Receipts' }
+    ]
   },
   FOLDER_RETRIEVER: {
     heading: 'File Archivist Guide',
-    summary: 'Locate physical paper medical folders, track chain-of-custody deliveries to consultation rooms, and log returns.',
-    quickRoute: 'PATIENTS'
+    summary: 'Locate physical paper patient folders, track deliveries to consultation rooms, and record returns.',
+    quickRoute: 'PATIENTS',
+    departments: [
+      { key: 'PATIENTS', label: 'Folder Queue & Archive' },
+      { key: 'CLINICAL', label: 'OPD Room Deliveries' }
+    ]
   },
   ACCOUNTANT: {
     heading: 'Accountant Guide',
-    summary: 'Create patient invoices, collect Cash/Card/Mobile Money/Bank payments, print receipts, and reconcile NHIS claims.',
-    quickRoute: 'BILLING'
+    summary: 'Create patient invoices, collect Cash/Card/Mobile Money/Bank payments, print receipts, and settle NHIS claims.',
+    quickRoute: 'BILLING',
+    departments: [
+      { key: 'BILLING', label: 'Billing & Payment Methods' },
+      { key: 'NHIA_CLAIMS', label: 'NHIS Insurance Claims' },
+      { key: 'PROCUREMENT', label: 'Supplier Invoices' }
+    ]
   },
   HR_MANAGER: {
     heading: 'HR Manager Guide',
-    summary: 'Approve staff rosters, monitor GPS & camera Clock-In/Out attendance records, verify licenses, and decide leave requests.',
-    quickRoute: 'HR'
+    summary: 'Approve staff rosters, monitor GPS & live camera Clock-In/Out attendance, verify licenses, and decide leave requests.',
+    quickRoute: 'HR',
+    departments: [
+      { key: 'HR', label: 'Staff, Shifts & Attendance' },
+      { key: 'OPERATIONS_HUB', label: 'Meetings & HR Documents' },
+      { key: 'QUALITY', label: 'Staff Safety & Audits' }
+    ]
   },
   PATIENT: {
     heading: 'Patient Portal Guide',
-    summary: 'View your hospital visits, active prescriptions, lab summaries, clearance status, Official ID Card, and bills.',
-    quickRoute: 'PATIENT_PORTAL'
+    summary: 'View your hospital visits, prescriptions, lab summaries, clearance status, Official ID Card, and bills.',
+    quickRoute: 'PATIENT_PORTAL',
+    departments: [
+      { key: 'PATIENT_PORTAL', label: 'My Health & Visits' },
+      { key: 'TELEMEDICINE', label: 'Video Doctor Visits' },
+      { key: 'BILLING', label: 'My Hospital Bills' }
+    ]
   }
 });
 
@@ -92,13 +175,7 @@ const ROLE_DIRECTION_GUIDES = Object.freeze({
  * GBS HOSPITAL MANAGEMENT SYSTEM
  * Folder 10 Unified Blueprint Dashboard Shell (Non-Developer Institutional Roles)
  *
- * CRITICAL SCROLLING DESIGN:
- * - Zero `position: fixed` or `position: sticky` on sidebar or header strip so the
- *   ENTIRE dashboard (sidebar + workspace header + content + footer) moves smoothly
- *   together when scrolling up or down on Desktop, Tablet, Android, and iPhone/iPad.
- * - Uses the Official GBS Brand Palette (#091830 Midnight Navy, #C29B4F Antique Gold,
- *   #E7CF88 Champagne Gold, #BAA479 Muted Gold, #F7F5EF Warm Ivory, #1B1A1B Charcoal)
- *   and renders the actual system official logo (/gbs-official-logo.png).
+ * Whole-page scroll layout: Sidebar + Header Strip + Content + Footer scroll together as one page.
  */
 export function BlueprintDashboardShell({
   activeModule,
@@ -107,15 +184,32 @@ export function BlueprintDashboardShell({
   onOpenAllTabs,
   onOpenAttendance,
   onOpenCallCenter,
+  onOpenVoiceGuide,
+  onOpenMyIdCard,
+  onOpenLogin,
+  onLogout,
   currentRole,
   currentUser,
   facilityBranding,
   recentNotificationsCount = 0,
+  incomingCallsCount = 0,
   children
 }) {
-  const { t, activeCountry, activeLanguage } = useLocale();
-  const { themeMode, setThemeMode } = useTheme();
+  const {
+    t,
+    languageCode,
+    activeLanguage,
+    languages,
+    setLanguage,
+    countryCode,
+    activeCountry,
+    countries,
+    setCountry
+  } = useLocale();
+  const { themeMode, textSize, setThemeMode, setTextSize, textSizes } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [opsExpanded, setOpsExpanded] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [clockText, setClockText] = useState(() => new Date().toLocaleTimeString());
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [connState, setConnState] = useState(() => connectionManager.getState());
@@ -152,18 +246,18 @@ export function BlueprintDashboardShell({
       : '/gbs-official-logo.png';
   const systemTitle = facilityBranding?.hospitalName || facilityBranding?.mainSystemName || 'GBS HOSPITAL MANAGEMENT SYSTEM';
   const motto = facilityBranding?.motto || 'Build • Manage • Innovate';
-  const isOnline = connState?.status === CONNECTION_STATES.ONLINE;
+  const isOnline = connState?.overallStatus === CONNECTION_STATES.ONLINE || connState?.status === CONNECTION_STATES.ONLINE;
 
   const sidebarItems = [
     { key: 'OVERVIEW', label: t('bp.home', 'Home'), icon: Home, action: () => onSelectModule('OVERVIEW') },
-    { key: 'PATIENTS', label: t('bp.usersAccess', 'Patients & Users'), icon: Users, action: () => onSelectModule(currentRole === 'ADMINISTRATOR' || currentRole === 'HOSPITAL_DIRECTOR' ? 'EXECUTIVE_BI' : 'PATIENTS') },
-    { key: 'CLINICAL', label: t('bp.operations', 'Operations & Care'), icon: Stethoscope, action: () => onSelectModule(roleGuide.quickRoute || 'CLINICAL') },
-    { key: 'BILLING', label: t('bp.finance', 'Finance & Billing'), icon: CreditCard, action: () => onSelectModule('BILLING') },
+    { key: 'USERS_ACCESS', label: t('bp.usersAccess', 'Users & Access'), icon: Users, action: () => onOpenAllTabs?.() },
+    { key: 'OPERATIONS', label: t('bp.operations', 'Operations'), icon: Stethoscope, hasSub: true, action: () => setOpsExpanded((p) => !p) },
+    { key: 'BILLING', label: t('bp.finance', 'Finance'), icon: CreditCard, action: () => onSelectModule('BILLING') },
     { key: 'VIEW_REPORTS', label: t('bp.reportsAnalytics', 'Reports & Analytics'), icon: BarChart3, action: () => onOpenDetail({ detailType: 'VIEW_REPORTS', moduleKey: activeModule, recordId: 'live', title: `${activeModule} — Reports & Analytics` }) },
-    { key: 'HR', label: t('bp.settings', 'Staff & Settings'), icon: Settings, action: () => onSelectModule('HR') },
-    { key: 'ATTENDANCE', label: t('bp.security', 'Attendance Security'), icon: ShieldCheck, action: () => onOpenAttendance?.() },
+    { key: 'SETTINGS', label: t('bp.settings', 'Settings'), icon: Settings, hasSub: true, action: () => setSettingsOpen((p) => !p) },
+    { key: 'ATTENDANCE', label: t('bp.security', 'Security'), icon: ShieldCheck, action: () => onOpenAttendance?.() },
     { key: 'VIEW_NOTIFICATIONS', label: t('bp.notifications', 'Notifications'), icon: Bell, badge: recentNotificationsCount, action: () => onOpenDetail({ detailType: 'VIEW_NOTIFICATIONS', moduleKey: activeModule, recordId: 'all' }) },
-    { key: 'VIEW_OPERATING_GUIDE', label: t('bp.helpSupport', 'Help & Guide'), icon: HelpCircle, action: () => onOpenDetail({ detailType: 'VIEW_OPERATING_GUIDE', moduleKey: activeModule, recordId: 'guide', title: `${activeModule} — Help & Directions` }) }
+    { key: 'VIEW_OPERATING_GUIDE', label: t('bp.helpSupport', 'Help & Support'), icon: HelpCircle, action: () => onOpenDetail({ detailType: 'VIEW_OPERATING_GUIDE', moduleKey: activeModule, recordId: 'guide', title: `${activeModule} — Help & Support` }) }
   ];
 
   const todayFormatted = new Date().toLocaleDateString(undefined, {
@@ -179,7 +273,7 @@ export function BlueprintDashboardShell({
 
   return (
     <div className="gbs-blueprint-shell">
-      {/* Left Navigation Sidebar — Unified Page Flow (Scrolls Together with Full Dashboard) */}
+      {/* Left Navigation Sidebar — Scrolls Together with Entire Dashboard */}
       {sidebarOpen && (
         <aside className="gbs-blueprint-sidebar" aria-label="Dashboard Primary Navigation">
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '8px', paddingBottom: '14px', borderBottom: '1px solid rgba(194, 155, 79, 0.28)' }}>
@@ -198,54 +292,101 @@ export function BlueprintDashboardShell({
                 padding: '4px'
               }}
             />
-            <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#E7CF88', letterSpacing: '0.03em' }}>
-              GBS HOSPITAL
+            <div style={{ fontSize: '0.94rem', fontWeight: 800, color: '#E7CF88', letterSpacing: '0.03em' }}>
+              GBS
             </div>
             <div style={{ fontSize: '0.67rem', fontWeight: 700, color: '#BAA479', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
               INTELLIGENCE TALKS TO WISDOM
             </div>
           </div>
 
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '12px', flex: 1 }}>
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '12px' }}>
             {sidebarItems.map((item) => {
               const Icon = item.icon;
-              const isSelected = activeModule === item.key;
+              const isSelected =
+                activeModule === item.key ||
+                (item.key === 'OPERATIONS' && opsExpanded) ||
+                (item.key === 'SETTINGS' && settingsOpen);
               return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={item.action}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                    padding: '9px 12px',
-                    borderRadius: '9px',
-                    border: isSelected ? '1px solid #E7CF88' : '1px solid transparent',
-                    background: isSelected
-                      ? 'linear-gradient(90deg, rgba(194, 155, 79, 0.28) 0%, rgba(231, 207, 136, 0.12) 100%)'
-                      : 'transparent',
-                    color: isSelected ? '#E7CF88' : '#F7F5EF',
-                    fontSize: '0.8rem',
-                    fontWeight: isSelected ? 700 : 500,
-                    textAlign: 'left',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
-                    <Icon size={15} style={{ color: isSelected ? '#E7CF88' : '#C29B4F', flexShrink: 0 }} />
-                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
-                  </span>
-                  {item.badge > 0 ? (
-                    <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '1px 6px', borderRadius: '999px', background: '#C29B4F', color: '#091830' }}>
-                      {item.badge}
+                <React.Fragment key={item.key}>
+                  <button
+                    type="button"
+                    onClick={item.action}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      padding: '9px 12px',
+                      borderRadius: '9px',
+                      border: isSelected ? '1px solid #E7CF88' : '1px solid transparent',
+                      background: isSelected
+                        ? 'linear-gradient(90deg, rgba(194, 155, 79, 0.28) 0%, rgba(231, 207, 136, 0.12) 100%)'
+                        : 'transparent',
+                      color: isSelected ? '#E7CF88' : '#F7F5EF',
+                      fontSize: '0.8rem',
+                      fontWeight: isSelected ? 700 : 500,
+                      textAlign: 'left',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+                      <Icon size={15} style={{ color: isSelected ? '#E7CF88' : '#C29B4F', flexShrink: 0 }} />
+                      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
                     </span>
-                  ) : (
-                    <ChevronRight size={13} style={{ color: '#BAA479', opacity: 0.7 }} />
+                    {item.badge > 0 ? (
+                      <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '1px 6px', borderRadius: '999px', background: '#C29B4F', color: '#091830' }}>
+                        {item.badge}
+                      </span>
+                    ) : item.hasSub && isSelected ? (
+                      <ChevronDown size={13} style={{ color: '#E7CF88' }} />
+                    ) : (
+                      <ChevronRight size={13} style={{ color: '#BAA479', opacity: 0.7 }} />
+                    )}
+                  </button>
+
+                  {item.key === 'OPERATIONS' && opsExpanded && (
+                    <div style={{ paddingLeft: '14px', display: 'flex', flexDirection: 'column', gap: '3px', marginBottom: '4px' }}>
+                      {(roleGuide.departments || []).map((dept) => (
+                        <button
+                          key={dept.key}
+                          type="button"
+                          onClick={() => onSelectModule(dept.key)}
+                          style={{
+                            padding: '6px 10px',
+                            borderRadius: '7px',
+                            border: 'none',
+                            background: activeModule === dept.key ? 'rgba(194,155,79,0.22)' : 'rgba(255,255,255,0.04)',
+                            color: activeModule === dept.key ? '#E7CF88' : '#D8D2C5',
+                            fontSize: '0.73rem',
+                            textAlign: 'left',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          • {dept.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => onOpenAllTabs?.()}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '7px',
+                          border: '1px solid rgba(194,155,79,0.35)',
+                          background: 'rgba(194,155,79,0.12)',
+                          color: '#E7CF88',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          textAlign: 'left',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        + All 25 Departments Directory
+                      </button>
+                    </div>
                   )}
-                </button>
+                </React.Fragment>
               );
             })}
           </nav>
@@ -296,19 +437,19 @@ export function BlueprintDashboardShell({
         </aside>
       )}
 
-      {/* Right Workspace Column — Also Scrolls Together seamlessly */}
+      {/* Right Workspace Column */}
       <div className="gbs-blueprint-workspace">
-        {/* Blueprint Top Workspace Strip */}
+        {/* Clean Single-Row Top Workspace Bar (Direct Blueprint Layout) */}
         <div
           className="glass-panel"
           style={{
             padding: '12px 16px',
-            marginBottom: '14px',
+            marginBottom: '12px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '12px',
+            gap: '10px',
             borderColor: 'var(--border-gold)'
           }}
         >
@@ -323,27 +464,28 @@ export function BlueprintDashboardShell({
               <Menu size={15} />
             </button>
             <div>
-              <div className="header-3d" style={{ fontSize: '1.05rem', fontWeight: 800 }}>
+              <div className="header-3d" style={{ fontSize: '1.08rem', fontWeight: 800 }}>
                 {systemTitle}
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                {motto} • {activeCountry.flag} {activeCountry.name} ({activeCountry.currencyCode}) • {activeLanguage.nativeName}
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                {motto} • {t(`role.${currentRole}`, currentRole.replace(/_/g, ' '))} • {activeCountry.flag} {activeCountry.name} ({activeCountry.currencyCode})
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span className="glass-panel-subtle" style={{ padding: '5px 10px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+            <span className="glass-panel-subtle" style={{ padding: '5px 10px', fontSize: '0.73rem', display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--text-main)' }}>
               <Calendar size={13} style={{ color: 'var(--gold-400)' }} /> {todayFormatted}
             </span>
-            <span className="glass-panel-subtle" style={{ padding: '5px 10px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '6px', fontFamily: 'var(--font-mono)', color: 'var(--text-main)' }}>
+            <span className="glass-panel-subtle" style={{ padding: '5px 10px', fontSize: '0.73rem', display: 'inline-flex', alignItems: 'center', gap: '5px', fontFamily: 'var(--font-mono)', color: 'var(--text-main)' }}>
               <Clock size={13} style={{ color: 'var(--gold-400)' }} /> {clockText}
             </span>
             <button
               type="button"
               onClick={() => onOpenDetail({ detailType: 'VIEW_NOTIFICATIONS', moduleKey: activeModule, recordId: 'all' })}
               className="btn-outline-gold"
-              style={{ padding: '5px 10px', fontSize: '0.74rem' }}
+              style={{ padding: '5px 9px', fontSize: '0.73rem' }}
+              aria-label="Open notifications"
             >
               <Bell size={13} /> ({recentNotificationsCount})
             </button>
@@ -351,23 +493,107 @@ export function BlueprintDashboardShell({
               type="button"
               onClick={toggleFullscreen}
               className="btn-outline-gold"
-              style={{ padding: '5px 10px', fontSize: '0.74rem' }}
+              style={{ padding: '5px 9px', fontSize: '0.73rem' }}
               aria-label="Toggle full screen"
             >
               {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             </button>
             <button
               type="button"
-              onClick={() => onOpenAllTabs?.()}
+              onClick={() => setSettingsOpen((p) => !p)}
               className="btn-gold"
               style={{ padding: '5px 12px', fontSize: '0.74rem', borderRadius: '999px' }}
             >
-              {actorDisplayName}
+              {actorDisplayName} {settingsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
           </div>
         </div>
 
-        {/* Simple English Role Movement & Directions Strip */}
+        {/* Clean Collapsible Settings, Language, Country & Account Tools Bar (Hidden until toggled, zero header clutter) */}
+        {settingsOpen && (
+          <div
+            className="glass-panel"
+            style={{
+              padding: '12px 16px',
+              marginBottom: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px',
+              borderColor: '#C29B4F'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: 'var(--text-main)' }}>
+                <Languages size={14} style={{ color: 'var(--gold-400)' }} />
+                <select
+                  aria-label="Select display language"
+                  value={languageCode}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  style={{ width: 'auto', padding: '4px 8px', fontSize: '0.74rem' }}
+                >
+                  {languages.map((l) => (
+                    <option key={l.code} value={l.code}>{l.nativeName}</option>
+                  ))}
+                </select>
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: 'var(--text-main)' }}>
+                <Globe size={14} style={{ color: 'var(--gold-400)' }} />
+                <select
+                  aria-label="Select country and currency"
+                  value={countryCode}
+                  onChange={(e) => setCountry(e.target.value)}
+                  style={{ width: 'auto', padding: '4px 8px', fontSize: '0.74rem' }}
+                >
+                  {countries.map((c) => (
+                    <option key={c.code} value={c.code}>{c.flag} {c.name} ({c.currencyCode})</option>
+                  ))}
+                </select>
+              </label>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <Type size={13} style={{ color: 'var(--gold-400)' }} />
+                {(textSizes || []).map((sz) => (
+                  <button
+                    key={sz.id}
+                    type="button"
+                    onClick={() => setTextSize(sz.id)}
+                    className={textSize === sz.id ? 'btn-gold' : 'btn-outline-gold'}
+                    style={{ padding: '3px 7px', fontSize: '0.7rem' }}
+                  >
+                    {sz.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => onOpenAllTabs?.()} className="btn-outline-gold" style={{ padding: '4px 10px', fontSize: '0.73rem' }}>
+                <Layers size={13} /> All Departments &amp; Roles
+              </button>
+              <button type="button" onClick={() => onOpenVoiceGuide?.()} className="btn-outline-gold" style={{ padding: '4px 10px', fontSize: '0.73rem' }}>
+                <Mic size={13} /> Voice &amp; Video Guide
+              </button>
+              <button type="button" onClick={() => onOpenMyIdCard?.()} className="btn-outline-gold" style={{ padding: '4px 10px', fontSize: '0.73rem' }}>
+                My ID Card
+              </button>
+              <button type="button" onClick={() => onOpenAttendance?.()} className="btn-outline-gold" style={{ padding: '4px 10px', fontSize: '0.73rem' }}>
+                Clock In / Out
+              </button>
+              {currentUser ? (
+                <button type="button" onClick={() => onLogout?.()} className="btn-danger" style={{ padding: '4px 10px', fontSize: '0.73rem' }}>
+                  <LogOut size={13} /> Sign Out
+                </button>
+              ) : (
+                <button type="button" onClick={() => onOpenLogin?.(currentRole)} className="btn-gold" style={{ padding: '4px 10px', fontSize: '0.73rem' }}>
+                  <LogIn size={13} /> Sign In
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Simple English Role Movement & Directions Bar */}
         <div
           className="glass-panel"
           style={{
@@ -400,7 +626,7 @@ export function BlueprintDashboardShell({
               className="btn-outline-gold"
               style={{ padding: '5px 10px', fontSize: '0.74rem' }}
             >
-              HD Video / Call
+              <Phone size={13} /> HD Video / Call {incomingCallsCount > 0 ? `(${incomingCallsCount})` : ''}
             </button>
           </div>
         </div>
@@ -408,7 +634,7 @@ export function BlueprintDashboardShell({
         {/* Active Page Content */}
         {children}
 
-        {/* Blueprint Unified Bottom Status & Copyright Bar */}
+        {/* Blueprint Bottom Status & Copyright Bar */}
         <footer
           className="glass-panel no-print"
           style={{
@@ -430,7 +656,7 @@ export function BlueprintDashboardShell({
           <div style={{ fontWeight: 800, color: 'var(--text-gold)', letterSpacing: '0.06em' }}>
             “INTELLIGENCE TALKS TO WISDOM”
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => onOpenDetail({ detailType: 'VIEW_SYSTEM_INFORMATION', moduleKey: activeModule, recordId: 'live' })}
@@ -449,7 +675,7 @@ export function BlueprintDashboardShell({
             </button>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 700, color: isOnline ? 'var(--status-online)' : 'var(--status-warning)' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} />
-              {isOnline ? 'Online' : (connState?.status || 'Checking')}
+              {isOnline ? 'Online' : (connState?.overallStatus || connState?.status || 'Checking')}
             </span>
           </div>
         </footer>
@@ -459,8 +685,8 @@ export function BlueprintDashboardShell({
 }
 
 /**
- * Blueprint Template Analytics Overview + 6 Quick Actions + System Status + Today's Schedule Panels
- * Strictly powered by live PostgreSQL globalStats and connection telemetry.
+ * Blueprint Template Row 2 (Analytics Overview + 6 Quick Actions + System Status)
+ * AND Row 3 (Recent Activities + Calendar Schedule + Notifications)
  */
 export function BlueprintOverviewPanels({
   globalStats,
@@ -468,7 +694,9 @@ export function BlueprintOverviewPanels({
   onSelectModule,
   onOpenDetail,
   onOpenAttendance,
-  onOpenAllTabs
+  onOpenAllTabs,
+  recentAuditLogs = [],
+  recentNotifications = []
 }) {
   const { t } = useLocale();
   const [periodWindow, setPeriodWindow] = useState('30D');
@@ -507,7 +735,7 @@ export function BlueprintOverviewPanels({
     { label: 'Generate Report', desc: 'Full Department Reports', icon: BarChart3, onClick: () => onOpenDetail({ detailType: 'VIEW_REPORTS', moduleKey: activeModule, recordId: 'live' }) },
     { label: 'Clock In / Out', desc: 'GPS & Live Camera', icon: ShieldCheck, onClick: () => onOpenAttendance?.() },
     { label: 'View Activity Log', desc: 'Live Hospital Audit Trail', icon: ClipboardList, onClick: () => onOpenDetail({ detailType: 'VIEW_HISTORY', moduleKey: activeModule, recordId: 'audit-trail' }) },
-    { label: 'All Tabs & Help', desc: 'Directions & Departments', icon: HelpCircle, onClick: () => onOpenAllTabs?.() }
+    { label: 'All Tabs & Help', desc: 'Departments & Directions', icon: HelpCircle, onClick: () => onOpenAllTabs?.() }
   ];
 
   const todayDateObj = new Date();
@@ -518,138 +746,281 @@ export function BlueprintOverviewPanels({
     { label: 'Offline Sync Queue', icon: Wifi, ok: true, value: `${offlineState?.pendingCount || 0} Pending` }
   ];
 
+  const scheduleEvents = [
+    { dot: '#ef4444', time: '08:00 AM - 04:00 PM', title: `OPD Clinics (${globalStats.opdToday ?? 0} visits today)` },
+    { dot: '#3b82f6', time: 'Morning / Afternoon', title: `Operating Rooms (${globalStats.surgeries ?? 0} scheduled)` },
+    { dot: '#C29B4F', time: '24/7 Active', title: `Wards & Beds (${globalStats.occupiedBeds ?? 0}/${globalStats.totalBeds ?? 0} occupied)` }
+  ];
+
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(295px, 1fr))', gap: '16px' }}>
-      {/* 1. Analytics Overview Panel */}
-      <div className="glass-panel" style={{ padding: '18px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
-          <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <BarChart3 size={16} /> {t('bp.analyticsOverview', 'Analytics Overview')}
-          </h3>
-          <select
-            aria-label="Analytics period selector"
-            value={periodWindow}
-            onChange={(e) => setPeriodWindow(e.target.value)}
-            style={{ width: 'auto', padding: '4px 10px', fontSize: '0.74rem' }}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Blueprint Row 2: Analytics Overview | Quick Actions | System Status */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(295px, 1fr))', gap: '16px' }}>
+        {/* 1. Analytics Overview Panel */}
+        <div className="glass-panel" style={{ padding: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <BarChart3 size={16} /> {t('bp.analyticsOverview', 'Analytics Overview')}
+            </h3>
+            <select
+              aria-label="Analytics period selector"
+              value={periodWindow}
+              onChange={(e) => setPeriodWindow(e.target.value)}
+              style={{ width: 'auto', padding: '4px 10px', fontSize: '0.74rem' }}
+            >
+              <option value="TODAY">Today Live</option>
+              <option value="7D">Last 7 Days</option>
+              <option value="30D">Last 30 Days</option>
+            </select>
+          </div>
+
+          <svg viewBox="0 0 430 165" style={{ width: '100%', height: 'auto', overflow: 'visible' }} role="img" aria-label="Hospital Live Operations Overview Chart">
+            {[30, 68, 106, 140].map((y) => (
+              <line key={y} x1="20" y1={y} x2="415" y2={y} stroke="rgba(186,164,121,0.2)" strokeWidth="1" />
+            ))}
+            <polyline fill="none" stroke="#BAA479" strokeWidth="2.5" strokeDasharray="4 3" points={prevPoints} />
+            <polyline fill="none" stroke="#E7CF88" strokeWidth="3" points={currentPoints} />
+            {chartSeries.map((d, i) => {
+              const x = 30 + i * 74;
+              const cy = 140 - Math.round((d.value / maxVal) * 110);
+              return (
+                <g key={d.label}>
+                  <circle cx={x} cy={cy} r="4.5" fill="#E7CF88" stroke="#091830" strokeWidth="1.5" />
+                  <text x={x} y="158" textAnchor="middle" fill="#BAA479" fontSize="9.5" fontWeight="600">
+                    {d.label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+            <span>Live Count: {periodWindow} Window</span>
+            <span>Patients: {globalStats.totalPatients ?? 0} • Bills: {globalStats.totalInvoices ?? 0}</span>
+          </div>
+        </div>
+
+        {/* 2. Quick Actions 6-Tile Grid */}
+        <div className="glass-panel" style={{ padding: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <FileSpreadsheet size={16} /> {t('bp.quickActions', 'Quick Actions')}
+            </h3>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>One-click tasks</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+            {quickActions.map((act) => {
+              const Icon = act.icon;
+              return (
+                <button
+                  key={act.label}
+                  type="button"
+                  onClick={act.onClick}
+                  className="glass-panel-subtle"
+                  style={{
+                    padding: '10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: '4px',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-main)'
+                  }}
+                >
+                  <Icon size={16} style={{ color: 'var(--gold-400)' }} />
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700 }}>{act.label}</div>
+                  <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>{act.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 3. System Status */}
+        <div className="glass-panel" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <ShieldCheck size={16} /> {t('bp.systemStatus', 'System Status')}
+            </h3>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--status-online)' }}>
+              {todayDateObj.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {statusRows.map((row) => {
+              const Icon = row.icon;
+              return (
+                <div
+                  key={row.label}
+                  className="glass-panel-subtle"
+                  style={{ padding: '7px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem' }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: 'var(--text-main)' }}>
+                    <Icon size={13} style={{ color: 'var(--gold-400)' }} /> {row.label}
+                  </span>
+                  <span style={{ fontWeight: 700, color: row.ok ? 'var(--status-online)' : 'var(--status-warning)' }}>
+                    {row.value}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div
+            style={{
+              marginTop: 'auto',
+              padding: '9px 12px',
+              borderRadius: '8px',
+              background: 'rgba(16, 185, 129, 0.14)',
+              border: '1px solid rgba(52, 211, 153, 0.4)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: '0.76rem',
+              color: 'var(--status-online)'
+            }}
           >
-            <option value="TODAY">Today Live</option>
-            <option value="7D">Last 7 Days</option>
-            <option value="30D">Last 30 Days</option>
-          </select>
-        </div>
-
-        <svg viewBox="0 0 430 165" style={{ width: '100%', height: 'auto', overflow: 'visible' }} role="img" aria-label="Hospital Live Operations Overview Chart">
-          {[30, 68, 106, 140].map((y) => (
-            <line key={y} x1="20" y1={y} x2="415" y2={y} stroke="rgba(186,164,121,0.2)" strokeWidth="1" />
-          ))}
-          <polyline fill="none" stroke="#BAA479" strokeWidth="2.5" strokeDasharray="4 3" points={prevPoints} />
-          <polyline fill="none" stroke="#E7CF88" strokeWidth="3" points={currentPoints} />
-          {chartSeries.map((d, i) => {
-            const x = 30 + i * 74;
-            const cy = 140 - Math.round((d.value / maxVal) * 110);
-            return (
-              <g key={d.label}>
-                <circle cx={x} cy={cy} r="4.5" fill="#E7CF88" stroke="#091830" strokeWidth="1.5" />
-                <text x={x} y="158" textAnchor="middle" fill="#BAA479" fontSize="9.5" fontWeight="600">
-                  {d.label}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-          <span>Live Count: {periodWindow} Window</span>
-          <span>Patients: {globalStats.totalPatients ?? 0} • Bills: {globalStats.totalInvoices ?? 0}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+              <CheckCircle2 size={15} /> All Systems Secure
+            </span>
+            <span>Ready</span>
+          </div>
         </div>
       </div>
 
-      {/* 2. Quick Actions 6-Tile Grid (Plain English) */}
-      <div className="glass-panel" style={{ padding: '18px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <FileSpreadsheet size={16} /> {t('bp.quickActions', 'Quick Actions')}
-          </h3>
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>One-click tasks</span>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
-          {quickActions.map((act) => {
-            const Icon = act.icon;
-            return (
-              <button
-                key={act.label}
-                type="button"
-                onClick={act.onClick}
-                className="glass-panel-subtle"
-                style={{
-                  padding: '10px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'flex-start',
-                  gap: '4px',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-main)'
-                }}
-              >
-                <Icon size={16} style={{ color: 'var(--gold-400)' }} />
-                <div style={{ fontSize: '0.78rem', fontWeight: 700 }}>{act.label}</div>
-                <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>{act.desc}</div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 3. System Status & Today's Schedule */}
-      <div className="glass-panel" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <ShieldCheck size={16} /> {t('bp.systemStatus', 'System Status & Today')}
-          </h3>
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--status-online)' }}>
-            {todayDateObj.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}
-          </span>
+      {/* Blueprint Row 3: Recent Activities | Calendar | Notifications */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(295px, 1fr))', gap: '16px' }}>
+        {/* Recent Activities */}
+        <div className="glass-panel" style={{ padding: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <ClipboardList size={16} /> Recent Activities
+            </h3>
+            <button
+              type="button"
+              onClick={() => onOpenDetail({ detailType: 'VIEW_HISTORY', moduleKey: 'OVERVIEW', recordId: 'audit-trail' })}
+              className="btn-outline-gold"
+              style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+            >
+              View All →
+            </button>
+          </div>
+          {recentAuditLogs.length === 0 ? (
+            <div className="glass-panel-subtle" style={{ padding: '18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+              No recent activity recorded yet.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {recentAuditLogs.slice(0, 4).map((log) => (
+                <div key={log.id} className="glass-panel-subtle" style={{ padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.78rem' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {log.action}
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {log.description}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenDetail({ detailType: 'VIEW_DETAILS', moduleKey: log.module || 'AUDIT', recordId: log.id, title: log.action, recordData: log })}
+                    className="btn-outline-gold"
+                    style={{ padding: '3px 8px', fontSize: '0.7rem', flexShrink: 0 }}
+                  >
+                    Details
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          {statusRows.map((row) => {
-            const Icon = row.icon;
-            return (
-              <div
-                key={row.label}
-                className="glass-panel-subtle"
-                style={{ padding: '7px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem' }}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: 'var(--text-main)' }}>
-                  <Icon size={13} style={{ color: 'var(--gold-400)' }} /> {row.label}
-                </span>
-                <span style={{ fontWeight: 700, color: row.ok ? 'var(--status-online)' : 'var(--status-warning)' }}>
-                  {row.value}
-                </span>
+        {/* Calendar / Today's Schedule */}
+        <div className="glass-panel" style={{ padding: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Calendar size={16} /> Calendar
+            </h3>
+            <button
+              type="button"
+              onClick={() => onOpenDetail({ detailType: 'VIEW_RECORDS', moduleKey: 'SURGERY', recordId: 'surgeries-scheduled', title: 'Hospital Calendar & Scheduled Care' })}
+              className="btn-outline-gold"
+              style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+            >
+              View Calendar →
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '92px 1fr', gap: '12px', alignItems: 'center' }}>
+            <div className="glass-panel-subtle" style={{ padding: '12px 8px', textAlign: 'center', borderColor: 'var(--border-gold)' }}>
+              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                {todayDateObj.toLocaleDateString(undefined, { weekday: 'short' })}
               </div>
-            );
-          })}
+              <div style={{ fontSize: '1.9rem', fontWeight: 900, color: 'var(--text-gold)', lineHeight: 1.1 }}>
+                {String(todayDateObj.getDate()).padStart(2, '0')}
+              </div>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                {todayDateObj.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {scheduleEvents.map((ev) => (
+                <div key={ev.title} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.76rem' }}>
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: ev.dot, marginTop: '5px', flexShrink: 0 }} />
+                  <div>
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{ev.time}</div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>{ev.title}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div
-          style={{
-            marginTop: 'auto',
-            padding: '9px 12px',
-            borderRadius: '8px',
-            background: 'rgba(16, 185, 129, 0.14)',
-            border: '1px solid rgba(52, 211, 153, 0.4)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '0.76rem',
-            color: 'var(--status-online)'
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
-            <CheckCircle2 size={15} /> All Systems Ready
-          </span>
-          <span>Surgeries: {globalStats.surgeries ?? 0}</span>
+        {/* Notifications */}
+        <div className="glass-panel" style={{ padding: '18px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Bell size={16} /> Notifications ({recentNotifications.length})
+            </h3>
+            <button
+              type="button"
+              onClick={() => onOpenDetail({ detailType: 'VIEW_NOTIFICATIONS', moduleKey: 'OVERVIEW', recordId: 'all' })}
+              className="btn-outline-gold"
+              style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+            >
+              View All →
+            </button>
+          </div>
+          {recentNotifications.length === 0 ? (
+            <div className="glass-panel-subtle" style={{ padding: '18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+              No new alerts right now.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {recentNotifications.slice(0, 4).map((n) => (
+                <div key={n.id} className="glass-panel-subtle" style={{ padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.78rem' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {n.title}
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {n.message}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenDetail({ detailType: 'VIEW_DETAILS', moduleKey: 'NOTIFICATIONS', recordId: n.id, title: n.title, recordData: n })}
+                    className="btn-outline-gold"
+                    style={{ padding: '3px 8px', fontSize: '0.7rem', flexShrink: 0 }}
+                  >
+                    Open
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

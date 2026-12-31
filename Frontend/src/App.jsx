@@ -299,6 +299,8 @@ export default function App() {
   const [subsystemCategory, setSubsystemCategory] = useState('ALL');
   const [overviewStaffCategory, setOverviewStaffCategory] = useState('ALL');
   const [overviewModuleCategory, setOverviewModuleCategory] = useState('ALL');
+  const [showOverviewDirectory, setShowOverviewDirectory] = useState(false);
+  const [showModuleRecordsBar, setShowModuleRecordsBar] = useState(false);
   const [demoQuota, setDemoQuota] = useState(null);
   const currentNavKeyRef = useRef(generateNavKey('init'));
   const navDepthRef = useRef(0);
@@ -1151,30 +1153,32 @@ export default function App() {
         <div className="dashboard-bg-scrim" />
       </div>
 
-      {/* Blueprint Header */}
-      <div style={{ position: 'relative', zIndex: 5 }}>
-        <Header
-          currentRole={currentRole}
-          onSelectRole={handleSelectRole}
-          onOpenLogin={(roleHint) => {
-            setLoginModalRole(typeof roleHint === 'string' && roleHint ? roleHint : currentRole);
-            setIsLoginOpen(true);
-          }}
-          currentUser={currentUser}
-          onLogout={handleLogout}
-          onOpenQuickAction={handleQuickAction}
-          facilityBranding={facilityBranding}
-          onUpdateFacilityBranding={setFacilityBranding}
-          demoQuota={demoQuota}
-          onOpenCallCenter={() => setShowCallCenter(true)}
-          incomingCallsCount={incomingCall ? 1 : 0}
-          onOpenMyIdCard={openMyMembershipCard}
-          onOpenAttendanceSecurity={() => setShowAttendanceModal(true)}
-        />
-      </div>
+      {/* Developer-Only Full Legacy Header (Non-Developer Dashboards Use Clean Unified BlueprintDashboardShell at Top) */}
+      {isDeveloperRoute(activeModule) && (
+        <div style={{ position: 'relative', zIndex: 5 }}>
+          <Header
+            currentRole={currentRole}
+            onSelectRole={handleSelectRole}
+            onOpenLogin={(roleHint) => {
+              setLoginModalRole(typeof roleHint === 'string' && roleHint ? roleHint : currentRole);
+              setIsLoginOpen(true);
+            }}
+            currentUser={currentUser}
+            onLogout={handleLogout}
+            onOpenQuickAction={handleQuickAction}
+            facilityBranding={facilityBranding}
+            onUpdateFacilityBranding={setFacilityBranding}
+            demoQuota={demoQuota}
+            onOpenCallCenter={() => setShowCallCenter(true)}
+            incomingCallsCount={incomingCall ? 1 : 0}
+            onOpenMyIdCard={openMyMembershipCard}
+            onOpenAttendanceSecurity={() => setShowAttendanceModal(true)}
+          />
+        </div>
+      )}
 
       {/* Main Content Area */}
-      <main data-scroll-container="main-workspace" style={{ position: 'relative', zIndex: 4, flex: 1, padding: '0 16px 68px', maxWidth: '1600px', margin: '0 auto', width: '100%' }}>
+      <main data-scroll-container="main-workspace" style={{ position: 'relative', zIndex: 4, flex: 1, padding: '14px 16px 68px', maxWidth: '1600px', margin: '0 auto', width: '100%' }}>
         {/* Automatic Closing-Time Clock-Out Reminder Banner (Folder 3 Pages 18, 20-21) */}
         {attendanceGateStatus?.todayStatus?.clockOutReminder?.due && !clockOutReminderDismissed && (
           <div
@@ -1222,7 +1226,8 @@ export default function App() {
           </div>
         )}
 
-        {/* Navigation Breadcrumb & Subsystem Category Switcher */}
+        {/* Legacy Multi-Row Tab Strip Rendered Only for Developer Console; Non-Developer Dashboards Use Clean Single-Row Controls Inside BlueprintDashboardShell */}
+        {isDeveloperRoute(activeModule) && (
         <div className="glass-panel" style={{ padding: '10px 14px', marginBottom: '12px', border: '1px solid var(--border-color)', background: 'rgba(8, 16, 32, 0.92)' }}>
           {/* Top Row: Subsystem Category Pills & Global Controls */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px', borderBottom: '1px solid rgba(212,175,55,0.12)', paddingBottom: '8px' }}>
@@ -1390,6 +1395,7 @@ export default function App() {
               })}
           </div>
         </div>
+        )}
 
         {activeSubTab && !activeDetail && !isDeveloperRoute(activeModule) && (
           <div
@@ -1440,14 +1446,73 @@ export default function App() {
           </div>
         )}
 
-        {/* Quick Full-Page Links Bar */}
+        {/* Compact Department Navigation Strip inside Institutional Workspace (Zero Cluttered Multi-Row Wall) */}
+        {!isDeveloperRoute(activeModule) && !activeDetail && activeModule !== 'OVERVIEW' && (
+          <div
+            className="glass-panel"
+            style={{
+              padding: '10px 14px',
+              marginBottom: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '8px',
+              borderColor: 'var(--border-gold)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handleNavigateBack}
+                className="btn-gold"
+                style={{ padding: '5px 12px', fontSize: '0.75rem' }}
+                aria-label="Return to previous screen"
+              >
+                ← {t('nav.back', 'Back')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveModule('OVERVIEW')}
+                className="btn-outline-gold"
+                style={{ padding: '5px 11px', fontSize: '0.75rem' }}
+              >
+                <Building2 size={13} /> {t('nav.homeOverview', 'Home')}
+              </button>
+              <strong style={{ fontSize: '0.88rem', color: 'var(--text-gold)' }}>
+                {t(`mod.${activeModule}`, SUBSYSTEM_MODULES.find((m) => m.key === activeModule)?.label || activeModule.replace(/_/g, ' '))}
+              </strong>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setShowModuleRecordsBar((p) => !p)}
+                className={showModuleRecordsBar ? 'btn-gold' : 'btn-outline-gold'}
+                style={{ padding: '5px 11px', fontSize: '0.74rem' }}
+              >
+                <FileText size={13} /> {showModuleRecordsBar ? 'Hide Record Pages ▲' : 'Records & Reports ▾'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAllTabsModal(true)}
+                className="btn-outline-gold"
+                style={{ padding: '5px 11px', fontSize: '0.74rem' }}
+              >
+                <Layers size={13} /> All Departments
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Quick Full-Page Links Bar (Shown when Developer Active OR When Toggled via Records & Reports) */}
+        {(isDeveloperRoute(activeModule) || showModuleRecordsBar) && !activeDetail && (
         <div
           className="glass-panel"
           style={{
             padding: '10px 16px',
             marginBottom: '16px',
-            border: '1px solid var(--border-subtle)',
-            background: 'rgba(12, 20, 36, 0.88)'
+            border: '1px solid var(--border-subtle)'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
@@ -1513,6 +1578,7 @@ export default function App() {
             ))}
           </div>
         </div>
+        )}
 
         {/* Dedicated Detail Page Renderer (When Any View Details / Profile / Records / etc. Command is Clicked) */}
         {(() => {
@@ -1656,7 +1722,7 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Folder 10 Blueprint Analytics Overview, 6 Quick Actions & System Status Panels */}
+                {/* Folder 10 Blueprint Analytics Overview, 6 Quick Actions & System Status + Recent Activities, Calendar & Notifications */}
                 <BlueprintOverviewPanels
                   globalStats={globalStats}
                   activeModule={activeModule}
@@ -1664,87 +1730,53 @@ export default function App() {
                   onOpenDetail={openDetailPage}
                   onOpenAttendance={() => setShowAttendanceModal(true)}
                   onOpenAllTabs={() => setShowAllTabsModal(true)}
+                  recentAuditLogs={recentAuditLogs}
+                  recentNotifications={recentNotifications}
                 />
 
-                {/* Recent Alerts & Activity Feed */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '16px' }}>
-                  <div className="glass-panel" style={{ padding: '18px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                      <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--gold-400)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Bell size={16} /> {t('overview.recentAlerts', 'Recent Alerts')} ({recentNotifications.length})
-                      </h3>
-                      <button
-                        onClick={() => openDetailPage({ detailType: 'VIEW_NOTIFICATIONS', moduleKey: 'OVERVIEW', recordId: 'all' })}
-                        className="btn-outline-gold"
-                        style={{ padding: '4px 10px', fontSize: '0.76rem' }}
-                      >
-                        {t('overview.allAlertsBtn', 'All Alerts')} →
-                      </button>
+                {/* Collapsible Directory Switcher for All Staff Portals & All 25 Departments (Keeps Overview Blueprint-Clean by Default) */}
+                <div
+                  className="glass-panel"
+                  style={{
+                    padding: '14px 18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '10px',
+                    borderColor: 'var(--border-gold)'
+                  }}
+                >
+                  <div>
+                    <strong style={{ color: 'var(--text-gold)', fontSize: '0.92rem' }}>
+                      All Staff Portals (15) &amp; Hospital Departments Directory (25)
+                    </strong>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                      Keep your home workspace uncluttered or expand below to browse every department and role portal.
                     </div>
-                    {recentNotifications.length === 0 ? (
-                      <div className="glass-panel-subtle" style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                        No new alerts right now.
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        {recentNotifications.slice(0, 4).map((n) => (
-                          <div key={n.id} className="glass-panel-subtle" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
-                            <div>
-                              <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{n.title}</div>
-                              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{n.message}</div>
-                            </div>
-                            <button
-                              onClick={() => openDetailPage({ detailType: 'VIEW_DETAILS', moduleKey: 'NOTIFICATIONS', recordId: n.id, title: n.title, recordData: n })}
-                              className="btn-outline-gold"
-                              style={{ padding: '3px 8px', fontSize: '0.74rem' }}
-                            >
-                              Open
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </div>
-
-                  <div className="glass-panel" style={{ padding: '18px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                      <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--gold-400)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <History size={16} /> {t('overview.recentActivity', 'Recent Activity Log')} ({recentAuditLogs.length})
-                      </h3>
-                      <button
-                        onClick={() => openDetailPage({ detailType: 'VIEW_HISTORY', moduleKey: 'OVERVIEW', recordId: 'audit-trail' })}
-                        className="btn-outline-gold"
-                        style={{ padding: '4px 10px', fontSize: '0.76rem' }}
-                      >
-                        {t('overview.fullActivityBtn', 'Full Activity')} →
-                      </button>
-                    </div>
-                    {recentAuditLogs.length === 0 ? (
-                      <div className="glass-panel-subtle" style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                        No recent activity recorded yet.
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        {recentAuditLogs.slice(0, 4).map((log) => (
-                          <div key={log.id} className="glass-panel-subtle" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
-                            <div>
-                              <div style={{ fontWeight: 700, color: 'var(--text-gold)', fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>{log.action}</div>
-                              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{log.description}</div>
-                            </div>
-                            <button
-                              onClick={() => openDetailPage({ detailType: 'VIEW_DETAILS', moduleKey: log.module || 'AUDIT', recordId: log.id, title: log.action, recordData: log })}
-                              className="btn-outline-gold"
-                              style={{ padding: '3px 8px', fontSize: '0.72rem' }}
-                            >
-                              View Details
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowOverviewDirectory((p) => !p)}
+                      className={showOverviewDirectory ? 'btn-gold' : 'btn-outline-gold'}
+                      style={{ padding: '7px 14px', fontSize: '0.78rem' }}
+                    >
+                      {showOverviewDirectory ? 'Hide Portals & Departments ▲' : 'Browse All Departments & Portals ▾'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowAllTabsModal(true)}
+                      className="btn-outline-gold"
+                      style={{ padding: '7px 14px', fontSize: '0.78rem' }}
+                    >
+                      <Layers size={14} /> Quick Directory Modal
+                    </button>
                   </div>
                 </div>
 
+                {showOverviewDirectory && (
+                <>
                 {/* Master Blueprint Real-Life Specialist & Staff Portals (Developer Hidden Unless Authenticated as Developer) */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
@@ -1967,6 +1999,8 @@ export default function App() {
                       })}
                   </div>
                 </div>
+                </>
+                )}
               </div>
             )}
 
@@ -2049,10 +2083,18 @@ export default function App() {
               onOpenAllTabs={() => setShowAllTabsModal(true)}
               onOpenAttendance={() => setShowAttendanceModal(true)}
               onOpenCallCenter={() => setShowCallCenter(true)}
+              onOpenVoiceGuide={() => setShowVoiceGuideModal(true)}
+              onOpenMyIdCard={openMyMembershipCard}
+              onOpenLogin={(roleHint) => {
+                setLoginModalRole(typeof roleHint === 'string' && roleHint ? roleHint : currentRole);
+                setIsLoginOpen(true);
+              }}
+              onLogout={handleLogout}
               currentRole={currentRole}
               currentUser={currentUser}
               facilityBranding={facilityBranding}
               recentNotificationsCount={recentNotifications.length}
+              incomingCallsCount={incomingCall ? 1 : 0}
             >
               {workspaceInner}
             </BlueprintDashboardShell>
@@ -2108,7 +2150,8 @@ export default function App() {
         }}
       />
 
-      {/* Footer Banner */}
+      {/* Developer Footer Banner (Non-Developer Institutional Routes Render Unified Blueprint Footer Inside Shell) */}
+      {isDeveloperRoute(activeModule) && (
       <footer style={{ position: 'relative', zIndex: 4, borderTop: '2px solid #C29B4F', background: '#091830', padding: '16px 20px 68px', textAlign: 'center', fontSize: '0.8rem', color: '#E7CF88', letterSpacing: '0.04em' }}>
         <div style={{ fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>
           ONE SYSTEM - ONE TASK • SIMPLE FRONTEND - POWERFUL BACKEND • AUTOMATE & ELIMINATE MANUAL WORK • BUILD FOR SCALE - FROM DAY 1 • SECURE BY DESIGN
@@ -2117,6 +2160,7 @@ export default function App() {
           © 2026 GBS HOSPITAL SYSTEM (Official Account: gabosei48@gmail.com • Render.com Cloud). All Rights Reserved. Production-Grade Connected Architecture.
         </div>
       </footer>
+      )}
 
       {/* Blueprint System Locked / Subscription Expired Overlay (with Audited Emergency Bypass) */}
       <SubscriptionLockOverlay onNavigateModule={(mod) => setActiveModule(mod)} />
