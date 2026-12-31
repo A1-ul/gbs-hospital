@@ -821,3 +821,29 @@ test('35. Folder 9 Page Navigation Engine: Global Image Lightbox, Sub-Tab ?tab= 
   assert.ok(localeSrc.includes('convertCurrency') && localeSrc.includes('exchangeRates'), 'LocaleContext.jsx must provide FX currency conversion');
   assert.ok(cssSrc.includes('-webkit-overflow-scrolling: touch') && cssSrc.includes('cursor: zoom-in'), 'globals.css must harden mobile touch scrolling and clickable image cursor');
 });
+
+test('36. Folder 10 Blueprint UI & UX Dashboards and Main Login Page: Unified Whole-Page Scroll, Official Crest, Role Guides & Developer Isolation', () => {
+  const shellPath = path.join(SRC_DIR, 'components', 'BlueprintDashboardShell.jsx');
+  assert.ok(fs.existsSync(shellPath), 'Frontend/src/components/BlueprintDashboardShell.jsx must exist');
+
+  const shellSrc = fs.readFileSync(shellPath, 'utf8');
+  const appSrc = fs.readFileSync(path.join(SRC_DIR, 'App.jsx'), 'utf8');
+  const loginSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'MainLoginPage.jsx'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(SRC_DIR, 'styles', 'globals.css'), 'utf8');
+
+  // 1. Unified non-sticky BlueprintDashboardShell (Developer excluded via isDeveloperRoute)
+  assert.ok(shellSrc.includes('ROLE_DIRECTION_GUIDES') && shellSrc.includes('BlueprintOverviewPanels'), 'BlueprintDashboardShell must define Role Guides and BlueprintOverviewPanels');
+  assert.ok(shellSrc.includes('/gbs-official-logo.png') && shellSrc.includes('INTELLIGENCE TALKS TO WISDOM'), 'BlueprintDashboardShell must display the official GBS crest and motto');
+  assert.ok(shellSrc.includes('Analytics Overview') && shellSrc.includes('Quick Actions') && shellSrc.includes('System Status'), 'BlueprintOverviewPanels must render Analytics Overview, Quick Actions, and System Status');
+  assert.ok(appSrc.includes('BlueprintDashboardShell') && appSrc.includes('if (isDeveloperRoute(activeModule))') && appSrc.includes('<BlueprintOverviewPanels'), 'App.jsx must wrap institutional routes in BlueprintDashboardShell while keeping Developer isolated');
+
+  // 2. Whole-dashboard scrolling CSS (zero sticky/fixed sidebar freeze)
+  const sidebarCssMatch = cssSrc.match(/\.gbs-blueprint-sidebar\s*\{[\s\S]*?\}/);
+  assert.ok(sidebarCssMatch && !/position\s*:\s*(?:fixed|sticky)/i.test(sidebarCssMatch[0]), 'Blueprint sidebar must move with full dashboard on scroll (never position: fixed/sticky)');
+
+  // 3. Redesigned Main Login Page with official crest, Trust Pillars, Role dropdown (excluding DEVELOPER), Remember Me & Show Password
+  assert.ok(loginSrc.includes('Sign In to Your Account') && loginSrc.includes('Select Your Role *'), 'MainLoginPage must render Blueprint Sign In card and Role dropdown');
+  assert.ok(loginSrc.includes('Secure Access') && loginSrc.includes('Trusted Partner') && loginSrc.includes('High Performance') && loginSrc.includes('24/7 Support'), 'MainLoginPage must display the 4 Blueprint Trust Pillars');
+  assert.ok(loginSrc.includes('Remember Me') && loginSrc.includes('showPassword') && loginSrc.includes('/gbs-official-logo.png'), 'MainLoginPage must support Remember Me, password visibility toggle, and exact official GBS crest');
+  assert.ok(loginSrc.includes("r.id !== 'DEVELOPER'"), 'MainLoginPage must strictly keep DEVELOPER excluded from public Role dropdown');
+});

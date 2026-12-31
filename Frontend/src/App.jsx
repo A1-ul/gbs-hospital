@@ -15,6 +15,7 @@ import RolePresentationVoiceAssistant from './components/RolePresentationVoiceAs
 import AttendanceSecurityPanel from './components/AttendanceSecurityPanel';
 import StaffReportingClockInGate from './components/StaffReportingClockInGate';
 import ImagePreviewModal from './components/ImagePreviewModal';
+import { BlueprintDashboardShell, BlueprintOverviewPanels } from './components/BlueprintDashboardShell';
 import { shouldShowPostLoginAttendanceGate } from './utils/attendanceSecurity.helpers';
 
 const MODULE_BACKGROUND_MAP = {
@@ -1514,17 +1515,18 @@ export default function App() {
         </div>
 
         {/* Dedicated Detail Page Renderer (When Any View Details / Profile / Records / etc. Command is Clicked) */}
-        {activeDetail ? (
-          <UniversalDetailPage
-            detailState={activeDetail}
-            onBack={handleBackFromDetail}
-            onNavigateDetail={openDetailPage}
-            currentRole={currentRole}
-            facilityBranding={facilityBranding}
-            currentUser={currentUser}
-          />
-        ) : (
-          <>
+        {(() => {
+          const workspaceInner = activeDetail ? (
+            <UniversalDetailPage
+              detailState={activeDetail}
+              onBack={handleBackFromDetail}
+              onNavigateDetail={openDetailPage}
+              currentRole={currentRole}
+              facilityBranding={facilityBranding}
+              currentUser={currentUser}
+            />
+          ) : (
+            <>
             {/* Dynamic View Display */}
             {activeModule === 'OVERVIEW' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -1653,6 +1655,16 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+
+                {/* Folder 10 Blueprint Analytics Overview, 6 Quick Actions & System Status Panels */}
+                <BlueprintOverviewPanels
+                  globalStats={globalStats}
+                  activeModule={activeModule}
+                  onSelectModule={setActiveModule}
+                  onOpenDetail={openDetailPage}
+                  onOpenAttendance={() => setShowAttendanceModal(true)}
+                  onOpenAllTabs={() => setShowAllTabsModal(true)}
+                />
 
                 {/* Recent Alerts & Activity Feed */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '16px' }}>
@@ -2022,7 +2034,29 @@ export default function App() {
               )
             )}
           </>
-        )}
+        );
+
+          if (isDeveloperRoute(activeModule)) {
+            return workspaceInner;
+          }
+
+          return (
+            <BlueprintDashboardShell
+              activeModule={activeModule}
+              onSelectModule={setActiveModule}
+              onOpenDetail={openDetailPage}
+              onOpenAllTabs={() => setShowAllTabsModal(true)}
+              onOpenAttendance={() => setShowAttendanceModal(true)}
+              onOpenCallCenter={() => setShowCallCenter(true)}
+              currentRole={currentRole}
+              currentUser={currentUser}
+              facilityBranding={facilityBranding}
+              recentNotificationsCount={recentNotifications.length}
+            >
+              {workspaceInner}
+            </BlueprintDashboardShell>
+          );
+        })()}
       </main>
 
       {/* Organized All Departments, Sub-Tabs & Portals Directory Modal */}

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Lock, Mail, AlertCircle, CheckCircle, Check, Zap, KeyRound,
   ArrowLeft, Globe, Languages, Sun, Moon, Contrast, Activity, Shield, Video,
-  Download, Smartphone, RefreshCw, X, Building2
+  Download, Smartphone, RefreshCw, X, Building2, Eye, EyeOff, Handshake,
+  TrendingUp, Headphones, UserPlus, LogIn
 } from 'lucide-react';
 import RolePresentationVoiceAssistant from './RolePresentationVoiceAssistant';
 import UniversalOnboardingWizardModal from './UniversalOnboardingWizardModal';
@@ -43,7 +44,21 @@ export default function MainLoginPage({
   const [mode, setMode] = useState('signin'); // signin | signup | forgot
   const [selectedRole, setSelectedRole] = useState(safeInitialRole);
   const [roleCategory, setRoleCategory] = useState('ALL');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => {
+    try {
+      return (typeof window !== 'undefined' && localStorage.getItem('gbs_remembered_email')) || '';
+    } catch (_e) {
+      return '';
+    }
+  });
+  const [rememberMe, setRememberMe] = useState(() => {
+    try {
+      return Boolean(typeof window !== 'undefined' && localStorage.getItem('gbs_remembered_email'));
+    } catch (_e) {
+      return false;
+    }
+  });
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -232,6 +247,11 @@ export default function MainLoginPage({
         localStorage.setItem('gbs_token', res.token);
         localStorage.setItem('gbs_user', JSON.stringify(res.user));
         localStorage.setItem('gbs_role', res.user?.role || selectedRole);
+        if (rememberMe) {
+          localStorage.setItem('gbs_remembered_email', email.trim());
+        } else {
+          localStorage.removeItem('gbs_remembered_email');
+        }
         onLoginSuccess(res.user);
       }
     } catch (err) {
@@ -593,15 +613,15 @@ export default function MainLoginPage({
             background: 'rgba(9, 24, 48, 0.94)'
           }}
         >
-          {/* Left Panel: Clear Real-Life Department & Role Showcase */}
+          {/* Left Panel: Official GBS Brand Hero Showcase + 4 Blueprint Trust Pillars (Uses Actual System Official Logo) */}
           <div
             style={{
               position: 'relative',
-              minHeight: '480px',
+              minHeight: '540px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              padding: '28px',
+              padding: '30px 28px',
               borderRight: '1px solid rgba(194, 155, 79, 0.28)',
               background: '#091830'
             }}
@@ -610,7 +630,7 @@ export default function MainLoginPage({
               <img
                 src={currentRoleObj.loginBg || '/assets/images/hospital_hero_exterior.jpg'}
                 alt={currentRoleObj.dept || currentRoleObj.name}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.72 }}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.62 }}
                 onError={(e) => {
                   e.target.src = '/assets/images/hospital_hero_exterior.jpg';
                 }}
@@ -620,66 +640,96 @@ export default function MainLoginPage({
                   position: 'absolute',
                   inset: 0,
                   background:
-                    'linear-gradient(to top, rgba(9, 24, 48, 0.96) 14%, rgba(9, 24, 48, 0.42) 55%, rgba(9, 24, 48, 0.78) 100%)'
+                    'linear-gradient(to top, rgba(9, 24, 48, 0.96) 16%, rgba(9, 24, 48, 0.56) 54%, rgba(9, 24, 48, 0.88) 100%)'
                 }}
               />
             </div>
 
             <div style={{ position: 'relative', zIndex: 2 }}>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '5px 10px',
-                  borderRadius: '6px',
-                  background: 'rgba(9, 24, 48, 0.86)',
-                  border: '1px solid #C29B4F',
-                  color: '#E7CF88',
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  marginBottom: '10px'
-                }}
-              >
-                <Shield size={12} /> {currentRoleObj.dept || 'Authorized Hospital Portal'}
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '16px' }}>
+                <img
+                  src={facilityBranding?.logoUrl || '/gbs-official-logo.png'}
+                  alt="GBS Official Hospital Emblem"
+                  onError={(e) => { e.target.src = '/gbs-official-logo.png'; }}
+                  style={{
+                    width: '72px',
+                    height: '72px',
+                    borderRadius: '50%',
+                    objectFit: 'contain',
+                    border: '2px solid #E7CF88',
+                    background: 'rgba(9, 24, 48, 0.92)',
+                    padding: '4px',
+                    boxShadow: '0 8px 22px rgba(0,0,0,0.65)'
+                  }}
+                />
+                <div>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#E7CF88', letterSpacing: '0.09em', textTransform: 'uppercase' }}>
+                    GBS HOSPITAL MANAGEMENT SYSTEM
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#D8D2C5', fontStyle: 'italic' }}>
+                    {activeHospitalMotto}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#F7F5EF' }}>
+                {t('login.welcomeTo', 'Welcome to')}
+              </div>
               <h1
                 className="header-3d"
-                style={{ fontSize: '1.9rem', fontWeight: 800, margin: '4px 0 8px', color: '#FFFFFF' }}
+                style={{ fontSize: '2.05rem', fontWeight: 900, margin: '4px 0 12px', color: '#E7CF88', lineHeight: 1.15 }}
               >
-                {/portal$/i.test(currentRoleObj.name || '')
-                  ? currentRoleObj.name
-                  : `${currentRoleObj.name} Portal`}
+                {activeHospitalName}
               </h1>
-              <p style={{ fontSize: '0.9rem', color: '#F7F5EF', lineHeight: 1.5, maxWidth: '420px' }}>
-                {currentRoleObj.desc}
+
+              {/* 3 Blueprint Trust Badges */}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                {['Secure', 'Reliable', 'Innovative'].map((pill) => (
+                  <span
+                    key={pill}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '4px 12px',
+                      borderRadius: '999px',
+                      background: 'rgba(194, 155, 79, 0.22)',
+                      border: '1px solid #C29B4F',
+                      color: '#F7F5EF',
+                      fontSize: '0.74rem',
+                      fontWeight: 700
+                    }}
+                  >
+                    <Check size={12} style={{ color: '#E7CF88' }} /> {pill}
+                  </span>
+                ))}
+              </div>
+
+              <p style={{ fontSize: '0.9rem', color: '#F7F5EF', lineHeight: 1.5, maxWidth: '440px' }}>
+                Your trusted partner in delivering world-class hospital care &amp; management solutions.
               </p>
             </div>
 
-            <div style={{ position: 'relative', zIndex: 2 }}>
+            <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '14px',
-                  padding: '14px',
+                  padding: '13px',
                   borderRadius: '12px',
                   background: 'rgba(9, 24, 48, 0.88)',
-                  border: '1px solid rgba(194, 155, 79, 0.42)',
-                  marginBottom: '12px'
+                  border: '1px solid rgba(194, 155, 79, 0.45)'
                 }}
               >
                 <div
                   style={{
-                    width: '84px',
-                    height: '84px',
+                    width: '68px',
+                    height: '68px',
                     borderRadius: '50%',
-                    border: '2.5px solid #C29B4F',
+                    border: '2px solid #C29B4F',
                     overflow: 'hidden',
-                    flexShrink: 0,
-                    boxShadow: '0 6px 18px rgba(0, 0, 0, 0.75)'
+                    flexShrink: 0
                   }}
                 >
                   <img
@@ -692,41 +742,90 @@ export default function MainLoginPage({
                   />
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#E7CF88', textTransform: 'uppercase' }}>
-                    Verified Role Workspace
+                  <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#E7CF88', textTransform: 'uppercase' }}>
+                    {currentRoleObj.dept || 'Authorized Hospital Portal'}
                   </div>
-                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#FFFFFF', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#FFFFFF', marginTop: '2px' }}>
                     {currentRoleObj.name}
                   </div>
-                  <div style={{ fontSize: '0.76rem', color: '#D6D3CB', marginTop: '3px' }}>
-                    Real PostgreSQL authentication, audit trail & patient safety guardrails active 24/7.
+                  <div style={{ fontSize: '0.74rem', color: '#D6D3CB', marginTop: '2px' }}>
+                    {currentRoleObj.desc}
                   </div>
                 </div>
               </div>
 
+              {/* 4 Blueprint Feature Pillars Bar */}
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
+                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
                   gap: '8px',
-                  fontSize: '0.74rem',
-                  color: '#E7CF88'
+                  padding: '10px',
+                  borderRadius: '12px',
+                  background: 'rgba(9, 24, 48, 0.9)',
+                  border: '1px solid rgba(194, 155, 79, 0.42)',
+                  textAlign: 'center',
+                  fontSize: '0.7rem'
                 }}
               >
-                <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(9, 24, 48, 0.84)', border: '1px solid rgba(194, 155, 79, 0.25)' }}>
-                  <strong style={{ color: '#FFFFFF' }}>Production Security</strong>
-                  <div style={{ color: '#D6D3CB', fontSize: '0.7rem' }}>Role-gated & SHA-256 audited</div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', color: '#E7CF88' }}>
+                  <Shield size={16} />
+                  <strong style={{ color: '#FFFFFF' }}>Secure Access</strong>
                 </div>
-                <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(9, 24, 48, 0.84)', border: '1px solid rgba(194, 155, 79, 0.25)' }}>
-                  <strong style={{ color: '#FFFFFF' }}>Emergency Line</strong>
-                  <div style={{ color: '#D6D3CB', fontSize: '0.7rem' }}>{activeCountry.name}: {activeCountry.emergencyNumber}</div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', color: '#E7CF88' }}>
+                  <Handshake size={16} />
+                  <strong style={{ color: '#FFFFFF' }}>Trusted Partner</strong>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', color: '#E7CF88' }}>
+                  <TrendingUp size={16} />
+                  <strong style={{ color: '#FFFFFF' }}>High Performance</strong>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', color: '#E7CF88' }}>
+                  <Headphones size={16} />
+                  <strong style={{ color: '#FFFFFF' }}>24/7 Support</strong>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right Panel: Role Selector + Sign In / Register / Password Recovery / Training Demo */}
-          <div style={{ padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: '14px', background: 'rgba(9, 24, 48, 0.96)' }}>
+          {/* Right Panel: Blueprint "Sign In to Your Account" Medallion Card */}
+          <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: '12px', background: 'rgba(9, 24, 48, 0.96)' }}>
+            {/* Centered Official System Crest Medallion & Greeting */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={handleCrestHiddenAccess}
+                aria-label="GBS System Emblem"
+                style={{
+                  width: '64px',
+                  height: '64px',
+                  borderRadius: '50%',
+                  border: '2px solid #E7CF88',
+                  background: '#091830',
+                  padding: '4px',
+                  cursor: 'default',
+                  boxShadow: '0 6px 20px rgba(0, 0, 0, 0.55)'
+                }}
+              >
+                <img
+                  src={facilityBranding?.logoUrl || '/gbs-official-logo.png'}
+                  alt="GBS Official Hospital Emblem"
+                  onError={(e) => { e.target.src = '/gbs-official-logo.png'; }}
+                  style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '50%' }}
+                />
+              </button>
+              <h2 style={{ margin: '2px 0 0', fontSize: '1.28rem', fontWeight: 800, color: '#E7CF88' }}>
+                {isSignUp
+                  ? 'Create Staff / Patient Account'
+                  : isForgot
+                    ? 'Reset Your Password'
+                    : 'Sign In to Your Account'}
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.76rem', color: '#D8D2C5' }}>
+                Select your role and enter your credentials to continue
+              </p>
+            </div>
+
             {/* Mode Tabs */}
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button
@@ -737,9 +836,9 @@ export default function MainLoginPage({
                   setSuccessMsg(null);
                 }}
                 className={mode === 'signin' ? 'btn-gold' : 'btn-outline-gold'}
-                style={{ flex: '1 1 110px', padding: '9px 12px', fontSize: '0.82rem', fontWeight: 700 }}
+                style={{ flex: '1 1 100px', padding: '8px 10px', fontSize: '0.8rem', fontWeight: 700 }}
               >
-                {t('auth.signIn', 'Sign In')}
+                <LogIn size={13} /> {t('auth.signIn', 'Sign In')}
               </button>
               <button
                 type="button"
@@ -749,9 +848,9 @@ export default function MainLoginPage({
                   setSuccessMsg(null);
                 }}
                 className={mode === 'signup' ? 'btn-gold' : 'btn-outline-gold'}
-                style={{ flex: '1 1 130px', padding: '9px 12px', fontSize: '0.82rem', fontWeight: 700 }}
+                style={{ flex: '1 1 120px', padding: '8px 10px', fontSize: '0.8rem', fontWeight: 700 }}
               >
-                {t('auth.register', 'Register Account')}
+                <UserPlus size={13} /> {t('auth.register', 'Create Account')}
               </button>
               <button
                 type="button"
@@ -761,18 +860,48 @@ export default function MainLoginPage({
                   setSuccessMsg(null);
                 }}
                 className={mode === 'forgot' ? 'btn-gold' : 'btn-outline-gold'}
-                style={{ flex: '1 1 110px', padding: '9px 12px', fontSize: '0.82rem', fontWeight: 700 }}
+                style={{ flex: '1 1 100px', padding: '8px 10px', fontSize: '0.8rem', fontWeight: 700 }}
               >
                 <KeyRound size={13} /> Reset Password
               </button>
             </div>
 
-            {/* Role Selector (Compulsory Role Choice with Real-Life Portraits) */}
+            {/* Role Dropdown + Visual Role Grid (DEVELOPER Strictly Excluded) */}
             {!isForgot && (
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' }}>
-                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#E7CF88', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    1. Select Your Hospital Role ({selectableRoles.length} Portals)
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#E7CF88', marginBottom: '4px' }}>
+                    Select Your Role *
+                  </label>
+                  <select
+                    aria-label="Select Your Role"
+                    value={selectedRole}
+                    onChange={(e) => {
+                      setSelectedRole(e.target.value);
+                      setError(null);
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '9px 12px',
+                      borderRadius: '8px',
+                      background: 'rgba(6, 15, 31, 0.92)',
+                      border: '1.5px solid #C29B4F',
+                      color: '#FFFFFF',
+                      fontSize: '0.86rem',
+                      fontWeight: 600
+                    }}
+                  >
+                    {selectableRoles.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} — {r.dept}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#BAA479', textTransform: 'uppercase' }}>
+                    Quick Role Picker ({selectableRoles.length} Portals)
                   </span>
                   <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                     {ROLE_CATEGORIES.map((cat) => (
@@ -783,7 +912,7 @@ export default function MainLoginPage({
                         style={{
                           padding: '2px 7px',
                           borderRadius: '10px',
-                          fontSize: '0.66rem',
+                          fontSize: '0.65rem',
                           fontWeight: roleCategory === cat.id ? 700 : 500,
                           border: roleCategory === cat.id ? '1px solid #C29B4F' : '1px solid rgba(194,155,79,0.25)',
                           background: roleCategory === cat.id ? '#C29B4F' : 'rgba(15, 27, 49, 0.7)',
@@ -800,9 +929,9 @@ export default function MainLoginPage({
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(128px, 1fr))',
                     gap: '6px',
-                    maxHeight: '148px',
+                    maxHeight: '112px',
                     overflowY: 'auto',
                     padding: '4px',
                     borderRadius: '8px',
@@ -824,14 +953,14 @@ export default function MainLoginPage({
                           display: 'flex',
                           alignItems: 'center',
                           gap: '7px',
-                          padding: '6px 8px',
+                          padding: '5px 7px',
                           borderRadius: '7px',
                           border: isSelected ? '1.5px solid #E7CF88' : '1px solid rgba(194, 155, 79, 0.22)',
                           background: isSelected ? 'rgba(194, 155, 79, 0.24)' : 'rgba(9, 24, 48, 0.85)',
                           color: isSelected ? '#FFFFFF' : '#E2E8F0',
                           cursor: 'pointer',
                           textAlign: 'left',
-                          fontSize: '0.72rem',
+                          fontSize: '0.71rem',
                           fontWeight: isSelected ? 700 : 500
                         }}
                       >
@@ -839,8 +968,8 @@ export default function MainLoginPage({
                           src={r.img}
                           alt={r.name}
                           style={{
-                            width: '24px',
-                            height: '24px',
+                            width: '22px',
+                            height: '22px',
                             borderRadius: '50%',
                             objectFit: 'cover',
                             border: isSelected ? '1.5px solid #E7CF88' : '1px solid rgba(255,255,255,0.2)',
@@ -850,7 +979,7 @@ export default function MainLoginPage({
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {r.name}
                         </span>
-                        {isSelected && <Check size={12} style={{ marginLeft: 'auto', color: '#E7CF88', flexShrink: 0 }} />}
+                        {isSelected && <Check size={11} style={{ marginLeft: 'auto', color: '#E7CF88', flexShrink: 0 }} />}
                       </button>
                     );
                   })}
@@ -961,7 +1090,7 @@ export default function MainLoginPage({
                   type="email"
                   required
                   autoComplete="username"
-                  placeholder="Official Email Address *"
+                  placeholder="Username or Email Address *"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   style={{
@@ -983,7 +1112,7 @@ export default function MainLoginPage({
                     style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#C29B4F' }}
                   />
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     required
                     minLength={isSignUp ? 8 : 1}
                     autoComplete={isSignUp ? 'new-password' : 'current-password'}
@@ -992,7 +1121,7 @@ export default function MainLoginPage({
                     onChange={(e) => setPassword(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px 10px 36px',
+                      padding: '10px 38px 10px 36px',
                       borderRadius: '8px',
                       background: 'rgba(6, 15, 31, 0.9)',
                       border: '1px solid rgba(194, 155, 79, 0.35)',
@@ -1000,6 +1129,56 @@ export default function MainLoginPage({
                       fontSize: '0.88rem'
                     }}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    style={{
+                      position: 'absolute',
+                      right: '10px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#BAA479',
+                      cursor: 'pointer',
+                      padding: '2px'
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              )}
+
+              {!isSignUp && !isForgot && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#D8D2C5', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                    />
+                    <span>Remember Me</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setError(null);
+                      setSuccessMsg(null);
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#E7CF88',
+                      cursor: 'pointer',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      textDecoration: 'underline'
+                    }}
+                  >
+                    Forgot Password?
+                  </button>
                 </div>
               )}
 
@@ -1074,8 +1253,9 @@ export default function MainLoginPage({
                 type="submit"
                 disabled={loading}
                 className="btn-gold"
-                style={{ width: '100%', padding: '12px', fontSize: '0.92rem', fontWeight: 800, marginTop: '4px' }}
+                style={{ width: '100%', padding: '11px', fontSize: '0.92rem', fontWeight: 800, marginTop: '2px' }}
               >
+                <LogIn size={16} />{' '}
                 {loading
                   ? 'Verifying...'
                   : isSignUp
@@ -1084,7 +1264,7 @@ export default function MainLoginPage({
                       ? resetRequested
                         ? 'Confirm New Password'
                         : 'Send Password Recovery Code'
-                      : `Sign In to ${currentRoleObj.name} Workspace`}
+                      : `Login to ${currentRoleObj.name}`}
               </button>
 
               {isForgot && (
@@ -1103,24 +1283,35 @@ export default function MainLoginPage({
               )}
             </form>
 
-            {/* Interactive Role Walkthrough & AI Voice Assistant Launcher */}
-            <div style={{ marginTop: '4px' }}>
+            {/* OR Divider + Create / Organization / Walkthrough */}
+            {!isForgot && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#BAA479', fontSize: '0.7rem', fontWeight: 700 }}>
+                <span style={{ flex: 1, height: '1px', background: 'rgba(194, 155, 79, 0.28)' }} />
+                <span>OR</span>
+                <span style={{ flex: 1, height: '1px', background: 'rgba(194, 155, 79, 0.28)' }} />
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(isSignUp ? 'signin' : 'signup');
+                  setError(null);
+                  setSuccessMsg(null);
+                }}
+                className="btn-outline-gold"
+                style={{ padding: '8px 10px', fontSize: '0.76rem', fontWeight: 700, justifyContent: 'center' }}
+              >
+                <UserPlus size={14} /> {isSignUp ? 'Back to Sign In' : 'Create Account'}
+              </button>
               <button
                 type="button"
                 onClick={() => setShowWalkthroughGuide(true)}
                 className="btn-outline-gold"
-                style={{
-                  width: '100%',
-                  padding: '9px 14px',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '7px'
-                }}
+                style={{ padding: '8px 10px', fontSize: '0.76rem', fontWeight: 700, justifyContent: 'center' }}
               >
-                <Video size={14} /> Watch {currentRoleObj.name} Walkthrough &amp; AI Voice Guide
+                <Video size={14} /> Role &amp; Voice Guide
               </button>
             </div>
 
@@ -1128,16 +1319,15 @@ export default function MainLoginPage({
             {demoModeEnabled && !isForgot && (
               <div
                 style={{
-                  marginTop: '4px',
-                  paddingTop: '12px',
+                  paddingTop: '10px',
                   borderTop: '1px solid rgba(194, 155, 79, 0.25)',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '8px'
+                  gap: '6px'
                 }}
               >
-                <div style={{ fontSize: '0.74rem', color: '#D6D3CB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>New user? Practice safely with the live-parity Training Demo:</span>
+                <div style={{ fontSize: '0.72rem', color: '#D6D3CB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>Practice safely with the live-parity Training Demo:</span>
                   <span style={{ color: '#E7CF88', fontWeight: 700 }}>10 Entries Trial</span>
                 </div>
                 <button
@@ -1147,8 +1337,8 @@ export default function MainLoginPage({
                   className="btn-outline-gold"
                   style={{
                     width: '100%',
-                    padding: '10px 14px',
-                    fontSize: '0.84rem',
+                    padding: '8px 12px',
+                    fontSize: '0.8rem',
                     fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -1156,28 +1346,50 @@ export default function MainLoginPage({
                     gap: '7px'
                   }}
                 >
-                  <Zap size={15} /> Launch Supervised Demo as {currentRoleObj.name}
+                  <Zap size={14} /> Launch Supervised Demo as {currentRoleObj.name}
                 </button>
               </div>
             )}
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '0.72rem', color: '#BAA479', paddingTop: '2px' }}>
+              <Shield size={13} style={{ color: '#34d399' }} />
+              <span>Secure &amp; Trusted • Protected Healthcare Access</span>
+            </div>
           </div>
         </div>
       </main>
 
-      {/* Clean Footer */}
+      {/* Clean Blueprint Footer Strip */}
       <footer
         style={{
           position: 'relative',
           zIndex: 4,
-          padding: '12px 20px',
-          textAlign: 'center',
+          padding: '12px 24px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
           fontSize: '0.74rem',
-          color: '#BAA479',
-          background: 'rgba(9, 24, 48, 0.92)',
-          borderTop: '1px solid rgba(194, 155, 79, 0.25)'
+          color: '#D8D2C5',
+          background: 'rgba(9, 24, 48, 0.94)',
+          borderTop: '2px solid #C29B4F'
         }}
       >
-        © 2026 GBS Hospital Management System • {activeLanguage.nativeName} • Real-Life Production &amp; Supervised Training Platform
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <Globe size={13} style={{ color: '#E7CF88' }} /> gbs-hospital-system.onrender.com
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <Mail size={13} style={{ color: '#E7CF88' }} /> support@gbshospital.com
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <Headphones size={13} style={{ color: '#E7CF88' }} /> 24/7 Support
+          </span>
+        </div>
+        <div style={{ fontWeight: 800, color: '#E7CF88' }}>
+          Build a Smarter Future Together • {activeLanguage.nativeName}
+        </div>
       </footer>
       {/* Interactive Role Presentational Walkthrough & AI Voice Assistant */}
       <RolePresentationVoiceAssistant

@@ -1088,3 +1088,41 @@ main section,
 main img:not([data-no-preview="true"]) {
   cursor: zoom-in;
 }
+
+/* Folder 10 Blueprint Unified Dashboard Shell (Sidebar + Workspace Scroll Together as One) */
+.gbs-blueprint-shell {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.gbs-blueprint-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, #091830 0%, #0D2040 100%);
+  border: 1.5px solid #C29B4F;
+  box-shadow: var(--shadow-card);
+  color: #F7F5EF;
+}
+
+.gbs-blueprint-workspace {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .gbs-blueprint-shell {
+    flex-direction: column;
+  }
+
+  .gbs-blueprint-sidebar {
+    width: 100%;
+  }
+}
