@@ -2,9 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Lock, Mail, AlertCircle, CheckCircle, Check, Zap, KeyRound,
   ArrowLeft, Globe, Languages, Sun, Moon, Contrast, Activity, Shield, Video,
-  Download, Smartphone, RefreshCw, X
+  Download, Smartphone, RefreshCw, X, Building2
 } from 'lucide-react';
 import RolePresentationVoiceAssistant from './RolePresentationVoiceAssistant';
+import UniversalOnboardingWizardModal from './UniversalOnboardingWizardModal';
 import { api } from '../services/api.service';
 import { connectionManager, CONNECTION_STATES } from '../services/connection.manager';
 import { pwaInstaller } from '../services/pwa.install';
@@ -61,6 +62,7 @@ export default function MainLoginPage({
   const [connState, setConnState] = useState(() => connectionManager.getState());
   const [pwaState, setPwaState] = useState(() => pwaInstaller.getState());
   const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [installNotice, setInstallNotice] = useState('');
   const [showWalkthroughGuide, setShowWalkthroughGuide] = useState(false);
 
@@ -444,6 +446,23 @@ export default function MainLoginPage({
               <Download size={13} /> Install App
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setShowOnboardingModal(true)}
+            className="btn-outline-gold"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '5px 11px',
+              borderRadius: '999px',
+              fontSize: '0.72rem',
+              fontWeight: 700
+            }}
+          >
+            <Building2 size={13} /> Register Organization
+          </button>
 
           {pwaState.updateAvailable && (
             <button
@@ -1294,6 +1313,10 @@ export default function MainLoginPage({
           </div>
         </div>
       )}
+      <UniversalOnboardingWizardModal
+        open={showOnboardingModal}
+        onClose={() => setShowOnboardingModal(false)}
+      />
     </div>
   );
 }

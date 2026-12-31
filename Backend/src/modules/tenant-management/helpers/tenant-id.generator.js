@@ -21,22 +21,41 @@ const prisma = require("../../../core/database/prisma.client");
 async function generateTenantIdentifiers() {
     const year = new Date().getFullYear();
     const totalTenants = await prisma.tenant.count();
-    const nextSeq = totalTenants + 1;
+    let nextSeq = totalTenants + 1;
 
-    // Pad sequence numbers
-    const tenantSeq = String(nextSeq).padStart(6, "0");
-    const accSeq = String(nextSeq).padStart(4, "0");
-    const insSeq = String(nextSeq + 1000).padStart(6, "0");
+    while (true) {
+        const tenantSeq = String(nextSeq).padStart(6, "0");
+        const accSeq = String(nextSeq).padStart(4, "0");
+        const insSeq = String(nextSeq + 1000).padStart(6, "0");
 
-    const tenantId = `TEN-${year}-${tenantSeq}`;
-    const tenantCode = `GBS-ACC-${accSeq}`;
-    const institutionId = `INS-${year}-${insSeq}`;
+        const tenantId = `TEN-${year}-${tenantSeq}`;
+        const tenantCode = `GBS-ACC-${accSeq}`;
+        const institutionId = `INS-${year}-${insSeq}`;
 
-    return {
-        tenantId,
-        tenantCode,
-        institutionId
-    };
+        const [existingTenant, existingHospital] = await Promise.all([
+            prisma.tenant.findFirst({
+                where: {
+                    OR: [{ tenantId }, { tenantCode }, { institutionId }]
+                },
+                select: { id: true }
+            }),
+            prisma.hospital.findFirst({
+                where: {
+                    OR: [{ code: tenantCode }, { registrationNumber: `${tenantCode}-REG` }]
+                },
+                select: { id: true }
+            })
+        ]);
+
+        if (!existingTenant && !existingHospital) {
+            return {
+                tenantId,
+                tenantCode,
+                institutionId
+            };
+        }
+        nextSeq += 1;
+    }
 }
 
 /**
@@ -45,10 +64,20 @@ async function generateTenantIdentifiers() {
 async function generateSubscriptionIdentifier() {
     const year = new Date().getFullYear();
     const totalSubs = await prisma.tenantSubscription.count();
-    const nextSeq = totalSubs + 1;
-    const subSeq = String(nextSeq).padStart(6, "0");
+    let nextSeq = totalSubs + 1;
 
-    return `SUB-${year}-${subSeq}`;
+    while (true) {
+        const subSeq = String(nextSeq).padStart(6, "0");
+        const subscriptionId = `SUB-${year}-${subSeq}`;
+        const existingSub = await prisma.tenantSubscription.findFirst({
+            where: { subscriptionId },
+            select: { id: true }
+        });
+        if (!existingSub) {
+            return subscriptionId;
+        }
+        nextSeq += 1;
+    }
 }
 
 module.exports = {

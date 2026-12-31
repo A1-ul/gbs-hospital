@@ -565,10 +565,24 @@ export const api = {
   getCountdownMatrix: () => request('/tenants/console-summary'),
   getTenants: (params = '') => request(`/tenants${params ? `?${params}` : ''}`),
   getTenantById: (id) => request(`/tenants/${id}`),
+  getOnboardingCatalogue: () => request('/tenants/onboarding/catalogue', { silentError: true }),
+  sendOnboardingOtp: (payload) =>
+    request('/tenants/onboarding/otp/send', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      disableOfflineQueue: true,
+    }),
+  verifyOnboardingOtp: (payload) =>
+    request('/tenants/onboarding/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      disableOfflineQueue: true,
+    }),
   registerTenant: (payload) =>
     request('/tenants/register', {
       method: 'POST',
       body: JSON.stringify(payload),
+      disableOfflineQueue: true,
     }),
   approveTenant: (id, payload = {}) =>
     request(`/tenants/${id}/approve`, {

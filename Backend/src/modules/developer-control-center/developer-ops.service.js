@@ -58,7 +58,7 @@ async function runTrialExpirationSweep(actor = null) {
             isLocked: countdown.isLocked
         });
 
-        // Day 0 Expired -> Auto-lock non-clinical operations (Emergency clinical paths remain permanently open!)
+        // Day 0 Expired -> Save all institutional data intact and auto-lock non-clinical access until renewal
         if (countdown.isLocked && !tenant.systemLocked) {
             await prisma.$transaction(async (tx) => {
                 await tx.tenant.update({
@@ -66,17 +66,25 @@ async function runTrialExpirationSweep(actor = null) {
                     data: {
                         systemLocked: true,
                         status: "LOCKED",
-                        lockReason: "Subscription / Trial period expired (Automated Day-0 Lock). Renew subscription to restore full access. Emergency care remains open."
+                        lockReason:
+                            "3-Month trial / subscription period expired. All institutional data has been safely preserved and locked until renewal (4 Months, 8 Months, 12 Months, or Lifetime). Emergency clinical care remains open."
                     }
                 });
+
+                if (sub?.id) {
+                    await tx.tenantSubscription.update({
+                        where: { id: sub.id },
+                        data: { status: "EXPIRED_LOCKED" }
+                    }).catch(() => {});
+                }
 
                 await tx.systemNotification.create({
                     data: {
                         eventType: "SUBSCRIPTION_EXPIRED_LOCKED",
                         recipientRole: "ADMINISTRATOR",
                         tenantId: tenant.id,
-                        title: `Subscription Expired — ${tenant.name} Locked`,
-                        message: `Non-clinical operations for ${tenant.name} (${tenant.tenantId}) have been locked after expiration. Emergency clinical care bypass remains active.`,
+                        title: `Subscription Expired — ${tenant.name} Data Preserved & Locked`,
+                        message: `Non-clinical operations for ${tenant.name} (${tenant.tenantId}) are locked after expiration with all data preserved. Renew with a 4-Month, 8-Month, 12-Month, or Lifetime plan to unlock.`,
                         severity: "CRITICAL",
                         affectedRecord: tenant.tenantId
                     }
@@ -85,7 +93,7 @@ async function runTrialExpirationSweep(actor = null) {
                 await tx.auditLog.create({
                     data: {
                         userId: actor?.id || null,
-                        role: actor?.role || "SYSTEM_SCHEDULER",
+                        role: typeof actor?.role === "string" ? actor.role : actor?.role?.name || "SYSTEM_SCHEDULER",
                         tenantId: tenant.id,
                         hospitalId: tenant.hospitalId || null,
                         action: "TRIAL_EXPIRATION_AUTO_LOCK",

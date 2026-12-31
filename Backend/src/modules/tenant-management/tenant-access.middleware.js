@@ -38,6 +38,7 @@ const TENANT_BYPASS_PREFIXES = [
     "/auth",
     "/international",
     "/i18n",
+    "/tenants/onboarding",
     "/tenants/register",
     "/tenants/developer",
     "/developer",
@@ -200,6 +201,7 @@ async function tenantAccessGuard(req, res, next) {
             const countdown = calculateCountdown(activeSub, tenant.systemLocked);
 
             res.setHeader("X-Tenant-Subscription-Tier", activeSub.plan || "STANDARD");
+            res.setHeader("X-Tenant-Max-Users", String(activeSub.maxUsersLimit || 50));
             res.setHeader("X-Tenant-Days-Remaining", String(countdown.remainingDays));
             res.setHeader("X-Tenant-Warning-Tier", countdown.warningTier);
 

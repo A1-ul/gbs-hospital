@@ -2953,9 +2953,9 @@ export function ClinicalCareView() {
                                     </button>
                                     <button
                                       onClick={() =>
-                                        api.approveTenant(tid, { subscriptionPlan: t.subscription?.plan || t.subscriptionPlan || '1_MONTH_TRIAL' })
+                                        api.approveTenant(tid, { plan: t.subscription?.plan || t.subscriptionPlan || '3_MONTH_TRIAL' })
                                           .then(() => {
-                                            setActionMsg({ type: 'success', msg: `Hospital tenant ${t.institutionName || t.name || tid} approved and provisioned.` });
+                                            setActionMsg({ type: 'success', msg: `Hospital tenant ${t.institutionName || t.name || tid} approved and provisioned with 3-Month Trial.` });
                                             loadData();
                                           })
                                           .catch((err) => setActionMsg({ type: 'error', msg: err.message }))
@@ -2963,19 +2963,19 @@ export function ClinicalCareView() {
                                       className="btn-gold"
                                       style={{ padding: '3px 7px', fontSize: '0.68rem' }}
                                     >
-                                      Approve
+                                      Approve (3-Mo Trial)
                                     </button>
-                                    <button onClick={() => handleExtendSubscription(tid, 30, '1_MONTH_TRIAL')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
-                                      1-Mo Trial
+                                    <button onClick={() => handleExtendSubscription(tid, 90, '3_MONTH_TRIAL')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                      3-Mo Trial
                                     </button>
-                                    <button onClick={() => handleExtendSubscription(tid, 90, '3_MONTHS')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
-                                      +3 Months
+                                    <button onClick={() => handleExtendSubscription(tid, 120, '4_MONTHS')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                      +4 Months
                                     </button>
-                                    <button onClick={() => handleExtendSubscription(tid, 180, '6_MONTHS')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
-                                      +6 Months
+                                    <button onClick={() => handleExtendSubscription(tid, 240, '8_MONTHS')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                      +8 Months
                                     </button>
-                                    <button onClick={() => handleExtendSubscription(tid, 365, '1_YEAR')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
-                                      +1 Year
+                                    <button onClick={() => handleExtendSubscription(tid, 365, '12_MONTHS')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
+                                      +12 Months
                                     </button>
                                     <button onClick={() => handleExtendSubscription(tid, 36500, 'LIFETIME')} className="btn-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
                                       Lifetime
@@ -2998,6 +2998,11 @@ export function ClinicalCareView() {
                                     {t.status !== 'ARCHIVED' && (
                                       <button onClick={() => handleTenantLifecycle(tid, 'ARCHIVE')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem' }}>
                                         Archive
+                                      </button>
+                                    )}
+                                    {t.status !== 'TERMINATED' && (
+                                      <button onClick={() => handleTenantLifecycle(tid, 'TERMINATE')} className="btn-outline-gold" style={{ padding: '3px 7px', fontSize: '0.68rem', borderColor: '#ef4444', color: '#fca5a5' }}>
+                                        Terminate
                                       </button>
                                     )}
                                     {(t.systemLocked ?? t.isLocked) ? (
@@ -3413,10 +3418,10 @@ export function ClinicalCareView() {
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                       <input required type="text" placeholder="Administrator Phone *" value={tenantForm.administratorPhone} onChange={e => setTenantForm({ ...tenantForm, administratorPhone: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-subtle)', color: '#fff', borderRadius: '4px' }} />
                       <select value={tenantForm.subscriptionPlan} onChange={e => setTenantForm({ ...tenantForm, subscriptionPlan: e.target.value })} style={{ padding: '8px', background: 'rgba(6, 12, 24, 0.88)', border: '1px solid var(--border-gold)', color: '#fff', borderRadius: '4px' }}>
-                        <option value="1_MONTH_TRIAL">1-Month Free Trial (30 Days)</option>
-                        <option value="3_MONTHS">3 Months Subscription (90 Days)</option>
-                        <option value="6_MONTHS">6 Months Subscription (180 Days)</option>
-                        <option value="1_YEAR">1 Year Enterprise Subscription (365 Days)</option>
+                        <option value="3_MONTH_TRIAL">3-Month Free Onboarding Trial (90 Days)</option>
+                        <option value="4_MONTHS">4 Months Subscription Renewal (120 Days)</option>
+                        <option value="8_MONTHS">8 Months Subscription Renewal (240 Days)</option>
+                        <option value="12_MONTHS">12 Months (1 Year) Subscription (365 Days)</option>
                         <option value="LIFETIME">Lifetime Enterprise License (Permanent)</option>
                       </select>
                     </div>

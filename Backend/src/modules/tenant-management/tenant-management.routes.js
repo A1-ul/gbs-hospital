@@ -18,8 +18,11 @@ const authorizeRoles = require("../../core/security/role.middleware");
 const { ROLES, DEVELOPER_ROLES, ADMIN_ROLES } = require("../../config/roles");
 
 // ==========================================
-// PUBLIC INSTITUTION REGISTRATION
+// PUBLIC INSTITUTION REGISTRATION & ONBOARDING ENGINE
 // ==========================================
+router.get("/onboarding/catalogue", controller.getOnboardingCatalogue);
+router.post("/onboarding/otp/send", controller.sendOnboardingOtp);
+router.post("/onboarding/otp/verify", controller.verifyOnboardingOtp);
 router.post("/register", controller.registerTenant);
 
 // ==========================================

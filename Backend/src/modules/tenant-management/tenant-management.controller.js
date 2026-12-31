@@ -14,6 +14,39 @@ const backupAndEnvService = require("./backup-and-environment.service");
 const logger = require("../../core/utils/logger");
 const { rcce } = require("../../core/gbs-rcce.bootstrap");
 
+async function getOnboardingCatalogue(_req, res, next) {
+    try {
+        const catalogue = tenantService.getOnboardingCatalogue();
+        return res.status(200).json({ success: true, data: catalogue });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function sendOnboardingOtp(req, res, next) {
+    try {
+        const result = await tenantService.sendOnboardingOtp(req.body || {});
+        return res.rcceSuccess("SUCCESS", result, {
+            httpStatus: 200,
+            message: result.message
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function verifyOnboardingOtp(req, res, next) {
+    try {
+        const result = await tenantService.verifyOnboardingOtp(req.body || {});
+        return res.rcceSuccess("SUCCESS", result, {
+            httpStatus: 200,
+            message: "Executive OTP verification succeeded."
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 /**
  * Public Institution Registration
  * POST /api/v1/tenants/register
@@ -562,6 +595,9 @@ async function getTenantAnalyticsCenter(req, res, next) {
 }
 
 module.exports = {
+    getOnboardingCatalogue,
+    sendOnboardingOtp,
+    verifyOnboardingOtp,
     registerTenant,
     getDeveloperConsoleSummary,
     getTenants,

@@ -28,8 +28,11 @@ const MOMO_PREFIX_RULES = {
 };
 
 const SUBSCRIPTION_PLANS = [
+  { id: '4_MONTHS', label: '4 Months Enterprise Renewal (120 Days)', defaultAmount: 5500 },
+  { id: '8_MONTHS', label: '8 Months Enterprise Renewal (240 Days)', defaultAmount: 10500 },
+  { id: '12_MONTHS', label: '12 Months (1 Year) Enterprise Renewal (365 Days)', defaultAmount: 15000 },
+  { id: 'LIFETIME', label: 'Lifetime Enterprise License (Permanent)', defaultAmount: 65000 },
   { id: 'MONTHLY', label: 'Monthly Hospital Subscription', defaultAmount: 1500 },
-  { id: 'ANNUAL', label: 'Annual Hospital Subscription', defaultAmount: 15000 },
   { id: 'ACTIVATION', label: 'System Activation & Onboarding', defaultAmount: 2500 },
   { id: 'ADDON_SERVICE', label: 'Approved Additional GBS Service', defaultAmount: 500 }
 ];
@@ -121,8 +124,8 @@ export default function BillingPaymentsView({ onNavigateDetail }) {
 
   // Hospital Admin -> GBS Developer Subscription Form (Destination: 0554594193)
   const [subForm, setSubForm] = useState({
-    planType: 'MONTHLY',
-    amount: '1500',
+    planType: '4_MONTHS',
+    amount: '5500',
     paymentMethod: 'MTN_MOMO',
     phone: '',
     transferReference: '',

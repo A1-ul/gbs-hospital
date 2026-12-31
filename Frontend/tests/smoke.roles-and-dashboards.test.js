@@ -777,3 +777,24 @@ test('33. Folder 7 Offline Diagnose Central Engine: Scoped Offline Cache, Cloud 
   assert.ok(devSrc.includes('Offline-to-Cloud Sync'), 'DeveloperAdvancedOpsPanel.jsx must display Card #9 Offline-to-Cloud Sync telemetry');
   assert.ok(healthRoutes.includes('/offline-sync/status') && healthRoutes.includes('/offline-sync/checkpoint'), 'health.routes.js must expose offline-sync status and checkpoint endpoints');
 });
+
+test('34. Folder 8 Universal Biometric Onboarding Engine & 3-Month Trial / Paid Renewal Lifecycle', () => {
+  const wizardPath = path.join(SRC_DIR, 'components', 'UniversalOnboardingWizardModal.jsx');
+  assert.ok(fs.existsSync(wizardPath), 'Frontend/src/components/UniversalOnboardingWizardModal.jsx must exist');
+  const wizardSrc = fs.readFileSync(wizardPath, 'utf8');
+  const loginSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'MainLoginPage.jsx'), 'utf8');
+  const moduleViewsSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'ModuleViews.jsx'), 'utf8');
+  const billingSrc = fs.readFileSync(path.join(SRC_DIR, 'modules', 'finance', 'BillingPaymentsView.jsx'), 'utf8');
+  const apiSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'api.service.js'), 'utf8');
+
+  for (const sector of ['HOSPITAL', 'SCHOOL', 'CHURCH', 'BANK', 'WAREHOUSE', 'COMPANY', 'GOVERNMENT']) {
+    assert.ok(wizardSrc.includes(sector), `UniversalOnboardingWizardModal must support sector ${sector}`);
+  }
+  assert.ok(wizardSrc.includes('getUserMedia') && wizardSrc.includes('biometricConsentAccepted'), 'Wizard must include live camera verification & explicit biometric consent');
+  assert.ok(wizardSrc.includes('alternativeVerificationUsed'), 'Wizard must include camera-unavailable alternative fallback');
+  assert.ok(wizardSrc.includes('3_MONTH_TRIAL') && wizardSrc.includes('LIFETIME'), 'Wizard must expose 3-Month Free Trial and 4/8/12/Lifetime options');
+  assert.ok(loginSrc.includes('UniversalOnboardingWizardModal') && loginSrc.includes('Register Organization'), 'MainLoginPage.jsx must wire Register Organization wizard');
+  assert.ok(moduleViewsSrc.includes('Approve (3-Mo Trial)') && moduleViewsSrc.includes('+4 Months') && moduleViewsSrc.includes('+12 Months'), 'Developer Tenant Console must expose 3-Month Trial and 4/8/12/Lifetime controls');
+  assert.ok(billingSrc.includes('4_MONTHS') && billingSrc.includes('8_MONTHS') && billingSrc.includes('12_MONTHS') && billingSrc.includes('LIFETIME'), 'BillingPaymentsView must offer 4/8/12-Month & Lifetime renewal packages');
+  assert.ok(apiSrc.includes('getOnboardingCatalogue') && apiSrc.includes('sendOnboardingOtp') && apiSrc.includes('verifyOnboardingOtp'), 'api.service.js must expose Folder 8 onboarding endpoints');
+});

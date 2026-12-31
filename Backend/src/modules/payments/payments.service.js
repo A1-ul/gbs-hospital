@@ -39,10 +39,14 @@ const FINANCE_APPROVER_ROLES = Object.freeze([
 ]);
 
 const SUBSCRIPTION_PLAN_DEFAULTS = Object.freeze({
-    MONTHLY: { label: "GBS Hospital Monthly Subscription", amountGhs: 1500.0, durationDays: 30 },
-    ANNUAL: { label: "GBS Hospital Annual Subscription", amountGhs: 15000.0, durationDays: 365 },
-    ACTIVATION: { label: "GBS System Activation & Onboarding", amountGhs: 2500.0, durationDays: 30 },
-    ADDON_SERVICE: { label: "GBS Approved Add-On Service", amountGhs: 500.0, durationDays: 30 }
+    "4_MONTHS": { label: "GBS 4 Months Enterprise Subscription", planName: "ENTERPRISE_4_MONTHS", amountGhs: 5500.0, durationDays: 120, billingCycle: "4_MONTHS" },
+    "8_MONTHS": { label: "GBS 8 Months Enterprise Subscription", planName: "ENTERPRISE_8_MONTHS", amountGhs: 10500.0, durationDays: 240, billingCycle: "8_MONTHS" },
+    "12_MONTHS": { label: "GBS 12 Months (1 Year) Enterprise Subscription", planName: "ENTERPRISE_12_MONTHS", amountGhs: 15000.0, durationDays: 365, billingCycle: "12_MONTHS" },
+    LIFETIME: { label: "GBS Lifetime Enterprise Subscription (Permanent)", planName: "ENTERPRISE_LIFETIME", amountGhs: 65000.0, durationDays: 36500, billingCycle: "LIFETIME" },
+    MONTHLY: { label: "GBS Hospital Monthly Subscription", planName: "MONTHLY", amountGhs: 1500.0, durationDays: 30, billingCycle: "MONTHLY" },
+    ANNUAL: { label: "GBS Hospital Annual Subscription", planName: "ENTERPRISE_12_MONTHS", amountGhs: 15000.0, durationDays: 365, billingCycle: "12_MONTHS" },
+    ACTIVATION: { label: "GBS System Activation & Onboarding", planName: "ACTIVATION", amountGhs: 2500.0, durationDays: 90, billingCycle: "TRIAL_3M" },
+    ADDON_SERVICE: { label: "GBS Approved Add-On Service", planName: "ADDON_SERVICE", amountGhs: 500.0, durationDays: 30, billingCycle: "MONTHLY" }
 });
 
 function generateTransactionRef(prefix = "GBS-PAY") {
@@ -800,6 +804,9 @@ async function settlePaymentTransactionAtomically({
                         where: { id: sub.id },
                         data: {
                             status: "ACTIVE_PAID",
+                            plan: planInfo.planName || sub.plan,
+                            billingCycle: planInfo.billingCycle || sub.billingCycle,
+                            trialEndDate: newEndDate,
                             subscriptionStartDate: sub.subscriptionStartDate || confirmedAt,
                             subscriptionEndDate: newEndDate,
                             price: txAmount,

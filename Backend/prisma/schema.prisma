@@ -2115,6 +2115,21 @@ model Tenant {
   representativeEmail String?
   representativePhone String?
 
+  gbsSystemCode String @default("GBS_HOSPITAL")
+  organizationCategory String @default("HOSPITAL")
+  estimatedSize String?
+  sectorProfile Json?
+  documentsMetadata Json?
+  executiveCountryOfId String?
+  executiveBiometricStatus String @default("NOT_CAPTURED")
+  executiveBiometricHash String?
+  executiveBiometricCiphertext String?
+  executiveBiometricVerifiedAt DateTime?
+  biometricConsentAccepted Boolean @default(false)
+  otpVerified Boolean @default(false)
+  legalAcceptance Json?
+  adminUsername String?
+
   hospitalId String? @unique
   hospital Hospital? @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
 
@@ -2149,8 +2164,10 @@ model TenantSubscription {
 
   price Float @default(0.0)
   currency String @default("USD")
-  billingCycle String @default("MONTHLY")
+  billingCycle String @default("TRIAL_3M")
   autoRenew Boolean @default(false)
+  maxUsersLimit Int @default(50)
+  authorizedModules Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

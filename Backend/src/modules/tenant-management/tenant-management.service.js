@@ -10,12 +10,132 @@ LOCATION: src/modules/tenant-management/tenant-management.service.js
 ====================================================
 */
 
+const crypto = require("crypto");
 const prisma = require("../../core/database/prisma.client");
 const { hashPassword } = require("../../core/security/password");
 const { generateTenantIdentifiers, generateSubscriptionIdentifier } = require("./helpers/tenant-id.generator");
 const { calculateCountdown } = require("./helpers/countdown.engine");
+const { emailAdapter } = require("../../core/integration");
+const {
+    getOnboardingCatalogue,
+    resolveSectorProfile,
+    validateInternationalPhone,
+    resolveSubscriptionPlan,
+    prepareEncryptedBiometricRecord
+} = require("../../../../enterprise-framework/gbs-onboarding-engine");
 const AppError = require("../../core/errors/app.error");
 const logger = require("../../core/utils/logger");
+
+const OTP_CHALLENGE_KEY_PREFIX = "ONBOARDING_OTP_";
+
+async function sendOnboardingOtp({ email, phone, organizationName } = {}) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        throw new AppError("A valid administrator or executive email is required for OTP verification.", 400, "INVALID_OTP_EMAIL");
+    }
+
+    const code = String(crypto.randomInt(100000, 999999));
+    const codeHash = crypto.createHash("sha256").update(`${cleanEmail}:${code}`).digest("hex");
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    const challengeToken = crypto.randomBytes(16).toString("hex");
+    const configKey = `${OTP_CHALLENGE_KEY_PREFIX}${challengeToken}`;
+
+    await prisma.systemConfiguration.upsert({
+        where: { configKey },
+        update: {
+            configValue: {
+                email: cleanEmail,
+                phone: phone || null,
+                codeHash,
+                verified: false,
+                attempts: 0,
+                expiresAt: expiresAt.toISOString()
+            }
+        },
+        create: {
+            configKey,
+            category: "ONBOARDING_OTP",
+            description: `Onboarding OTP challenge for ${cleanEmail}`,
+            configValue: {
+                email: cleanEmail,
+                phone: phone || null,
+                codeHash,
+                verified: false,
+                attempts: 0,
+                expiresAt: expiresAt.toISOString()
+            }
+        }
+    });
+
+    let emailSent = false;
+    try {
+        if (emailAdapter && typeof emailAdapter.sendEmail === "function") {
+            const sendRes = await emailAdapter.sendEmail({
+                to: cleanEmail,
+                subject: `GBS Onboarding Verification Code — ${organizationName || "Organization Registration"}`,
+                text: `Your GBS Universal Onboarding OTP verification code is ${code}. It expires in 15 minutes.`
+            });
+            emailSent = Boolean(sendRes && (sendRes.delivered || sendRes.sent || sendRes.ok));
+        }
+    } catch (_mailErr) {
+        emailSent = false;
+    }
+
+    return {
+        challengeToken,
+        email: cleanEmail,
+        expiresAt: expiresAt.toISOString(),
+        deliveryMode: emailSent ? "EMAIL_SENT" : "SERVER_CHALLENGE_FALLBACK",
+        verificationCode: emailSent ? undefined : code,
+        message: emailSent
+            ? `Verification code sent to ${cleanEmail}.`
+            : "External SMTP is not configured on this server; enter the displayed server security verification code to verify your contact."
+    };
+}
+
+async function verifyOnboardingOtp({ challengeToken, code, email } = {}) {
+    const token = String(challengeToken || "").trim();
+    const rawCode = String(code || "").trim();
+    if (!token || !rawCode) {
+        throw new AppError("Challenge token and 6-digit verification code are required.", 400, "MISSING_OTP_INPUT");
+    }
+
+    const configKey = `${OTP_CHALLENGE_KEY_PREFIX}${token}`;
+    const record = await prisma.systemConfiguration.findUnique({ where: { configKey } });
+    if (!record || !record.configValue) {
+        throw new AppError("OTP challenge session not found or expired.", 404, "OTP_CHALLENGE_NOT_FOUND");
+    }
+
+    const val = record.configValue;
+    if (new Date(val.expiresAt) <= new Date()) {
+        throw new AppError("Verification code expired. Request a new OTP code.", 410, "OTP_EXPIRED");
+    }
+
+    if (email && String(email).trim().toLowerCase() !== String(val.email).toLowerCase()) {
+        throw new AppError("Verification email does not match OTP challenge.", 400, "OTP_EMAIL_MISMATCH");
+    }
+
+    const expectedHash = crypto.createHash("sha256").update(`${String(val.email).toLowerCase()}:${rawCode}`).digest("hex");
+    if (expectedHash !== val.codeHash) {
+        await prisma.systemConfiguration.update({
+            where: { configKey },
+            data: { configValue: { ...val, attempts: Number(val.attempts || 0) + 1 } }
+        });
+        throw new AppError("Invalid OTP verification code.", 400, "INVALID_OTP_CODE");
+    }
+
+    await prisma.systemConfiguration.update({
+        where: { configKey },
+        data: { configValue: { ...val, verified: true, verifiedAt: new Date().toISOString() } }
+    });
+
+    return {
+        verified: true,
+        challengeToken: token,
+        email: val.email,
+        verifiedAt: new Date().toISOString()
+    };
+}
 
 /**
  * Register a new Institution.
@@ -24,7 +144,7 @@ const logger = require("../../core/utils/logger");
 async function registerTenant(data) {
     const normalizedInput = {
         ...data,
-        name: data.name || data.institutionName,
+        name: data.name || data.institutionName || data.organizationName,
         officialEmail: data.officialEmail || data.administratorEmail,
         officialPhone: data.officialPhone || data.phone || data.administratorPhone,
         licenseNumber: data.licenseNumber || data.businessLicenseNumber || null,
@@ -37,6 +157,11 @@ async function registerTenant(data) {
     const {
         name,
         type = "GENERAL_HOSPITAL",
+        organizationCategory,
+        gbsSystemCode,
+        estimatedSize,
+        sectorProfile,
+        documentsMetadata,
         country,
         region,
         city,
@@ -54,6 +179,19 @@ async function registerTenant(data) {
         representativePosition,
         representativeEmail,
         representativePhone,
+        executiveCountryOfId,
+        biometricConsentAccepted = false,
+        faceImageDataUrl,
+        faceTemplateHash,
+        livenessVerified = false,
+        livenessChecks,
+        alternativeVerificationUsed = false,
+        alternativeVerificationReason,
+        otpChallengeToken,
+        otpCode,
+        otpVerified = false,
+        legalAcceptance,
+        adminUsername,
         adminName,
         adminEmail,
         adminPhone,
@@ -62,6 +200,64 @@ async function registerTenant(data) {
 
     if (!name || !country || !officialEmail || !officialPhone || !adminEmail || !adminPassword) {
         throw new AppError("Institution name, country, official email/phone, and administrator credentials are required", 400, "MISSING_REQUIRED_FIELDS");
+    }
+
+    const phoneValidation = validateInternationalPhone(officialPhone);
+    if (!phoneValidation.valid) {
+        throw new AppError(phoneValidation.reason, 400, "INVALID_OFFICIAL_PHONE");
+    }
+
+    const resolvedSector = resolveSectorProfile(organizationCategory || type || gbsSystemCode || "HOSPITAL");
+
+    // Process & encrypt executive biometric verification if submitted or required by flow
+    const biometricResult = prepareEncryptedBiometricRecord({
+        biometricConsentAccepted,
+        faceImageDataUrl,
+        faceTemplateHash,
+        livenessVerified,
+        livenessChecks,
+        alternativeVerificationUsed,
+        alternativeVerificationReason,
+        executiveEmail: representativeEmail || adminEmail,
+        executiveName: representativeName || adminName
+    });
+
+    if (!biometricResult.valid) {
+        throw new AppError(biometricResult.message, 400, biometricResult.code);
+    }
+
+    // Duplicate Executive Identity Hash Detection across registered tenants
+    if (biometricResult.identityHash) {
+        const duplicateBio = await prisma.tenant.findFirst({
+            where: {
+                executiveBiometricHash: biometricResult.identityHash,
+                status: { notIn: ["CANCELLED", "ARCHIVED"] }
+            },
+            select: { tenantId: true, name: true }
+        });
+        if (duplicateBio) {
+            throw new AppError(
+                `Duplicate executive identity detected (matches registered tenant ${duplicateBio.tenantId}). Contact GBS Developer Administration if authorized for multi-institution ownership.`,
+                409,
+                "DUPLICATE_EXECUTIVE_IDENTITY"
+            );
+        }
+    }
+
+    // Verify OTP if challenge token supplied
+    let isOtpVerified = Boolean(otpVerified);
+    if (otpChallengeToken) {
+        if (otpCode) {
+            await verifyOnboardingOtp({ challengeToken: otpChallengeToken, code: otpCode, email: adminEmail });
+            isOtpVerified = true;
+        } else {
+            const existingChallenge = await prisma.systemConfiguration.findUnique({
+                where: { configKey: `${OTP_CHALLENGE_KEY_PREFIX}${otpChallengeToken}` }
+            });
+            if (existingChallenge?.configValue?.verified) {
+                isOtpVerified = true;
+            }
+        }
     }
 
     const normalizedEmail = officialEmail.trim().toLowerCase();
@@ -114,7 +310,21 @@ async function registerTenant(data) {
                 representativeName: representativeName || adminName || null,
                 representativePosition: representativePosition || "Hospital Administrator",
                 representativeEmail: representativeEmail || normalizedAdminEmail || null,
-                representativePhone: representativePhone || adminPhone || officialPhone.trim() || null
+                representativePhone: representativePhone || adminPhone || officialPhone.trim() || null,
+                gbsSystemCode: gbsSystemCode || resolvedSector.gbsSystemCode,
+                organizationCategory: resolvedSector.sectorCode,
+                estimatedSize: estimatedSize ? String(estimatedSize) : null,
+                sectorProfile: sectorProfile || undefined,
+                documentsMetadata: documentsMetadata || undefined,
+                executiveCountryOfId: executiveCountryOfId || country.trim(),
+                executiveBiometricStatus: biometricResult.status,
+                executiveBiometricHash: biometricResult.identityHash,
+                executiveBiometricCiphertext: biometricResult.encryptedTemplate,
+                executiveBiometricVerifiedAt: biometricResult.verifiedAt,
+                biometricConsentAccepted: biometricResult.biometricConsentAccepted,
+                otpVerified: isOtpVerified,
+                legalAcceptance: legalAcceptance || undefined,
+                adminUsername: adminUsername ? String(adminUsername).trim() : null
             }
         });
 
@@ -162,6 +372,10 @@ async function registerTenant(data) {
         tenantCode: tenant.tenantCode,
         institutionId: tenant.institutionId,
         name: tenant.name,
+        organizationCategory: tenant.organizationCategory,
+        gbsSystemCode: tenant.gbsSystemCode,
+        executiveBiometricStatus: tenant.executiveBiometricStatus,
+        otpVerified: tenant.otpVerified,
         status: tenant.status,
         systemLocked: tenant.systemLocked,
         message: "Institution registered successfully. Awaiting Lead Developer review and automated provisioning."
@@ -198,22 +412,14 @@ async function approveAndProvisionTenant(tenantIdentifier, options = {}, develop
         };
     }
 
-    const planKey = String(options.plan || "ENTERPRISE_TRIAL").toUpperCase();
-    const planDaysMap = {
-        TRIAL: 30,
-        ENTERPRISE_TRIAL: 30,
-        "1_MONTH_TRIAL": 30,
-        QUARTERLY: 90,
-        "3_MONTHS": 90,
-        SEMI_ANNUAL: 180,
-        "6_MONTHS": 180,
-        ANNUAL: 365,
-        "1_YEAR": 365,
-        LIFETIME: 36500,
-        ENTERPRISE_LIFETIME: 36500
-    };
-    const trialDays = Number(options.trialDays || options.days || planDaysMap[planKey] || 30);
-    const isPaidPlan = planKey !== "TRIAL" && planKey !== "ENTERPRISE_TRIAL" && planKey !== "1_MONTH_TRIAL";
+    const resolvedPlan = resolveSubscriptionPlan(options.plan || "3_MONTH_TRIAL", {
+        days: options.trialDays || options.days,
+        packageCode: options.packageCode,
+        maxUsersLimit: options.maxUsersLimit,
+        authorizedModules: options.authorizedModules
+    });
+    const trialDays = resolvedPlan.days;
+    const isPaidPlan = !resolvedPlan.isTrial;
     const tenantStatus = isPaidPlan ? "ACTIVE_PAID" : "ACTIVE_TRIAL";
     const now = new Date();
     const trialEndDate = new Date(now.getTime() + trialDays * 86400 * 1000);
@@ -248,20 +454,22 @@ async function approveAndProvisionTenant(tenantIdentifier, options = {}, develop
             }
         });
 
-        // 3. Create Subscription Record
+        // 3. Create Subscription Record (Default 3-Month Trial = 90 Days unless paid cycle chosen)
         const subscription = await tx.tenantSubscription.create({
             data: {
                 subscriptionId,
                 tenantId: tenant.id,
-                plan: options.plan || "ENTERPRISE_TRIAL",
+                plan: options.plan ? resolvedPlan.planName : "ENTERPRISE_3M_TRIAL",
                 status: tenantStatus,
                 trialStartDate: now,
                 trialEndDate,
                 subscriptionEndDate: isPaidPlan ? trialEndDate : null,
-                price: Number(options.price || 0.0),
+                price: Number(options.price ?? resolvedPlan.defaultPriceGhs ?? 0.0),
                 currency: options.currency || "USD",
-                billingCycle: planKey.includes("LIFETIME") ? "LIFETIME" : "MONTHLY",
-                autoRenew: false
+                billingCycle: resolvedPlan.billingCycle,
+                autoRenew: false,
+                maxUsersLimit: resolvedPlan.maxUsersLimit,
+                authorizedModules: resolvedPlan.authorizedModules
             }
         });
 
@@ -354,6 +562,9 @@ async function approveAndProvisionTenant(tenantIdentifier, options = {}, develop
             subscriptionId: provisioned.subscription.subscriptionId,
             plan: provisioned.subscription.plan,
             status: provisioned.subscription.status,
+            billingCycle: provisioned.subscription.billingCycle,
+            maxUsersLimit: provisioned.subscription.maxUsersLimit,
+            trialStartDate: provisioned.subscription.trialStartDate,
             trialEndDate: provisioned.subscription.trialEndDate
         },
         countdown,
@@ -627,7 +838,7 @@ async function unlockTenant(tenantIdentifier, developerUserId) {
 /**
  * Extend trial or paid subscription
  */
-async function extendSubscription(tenantIdentifier, { days, plan = "ACTIVE_PAID" }, developerUserId) {
+async function extendSubscription(tenantIdentifier, { days, plan = "4_MONTHS", packageCode, maxUsersLimit, authorizedModules }, developerUserId) {
     const tenant = await prisma.tenant.findFirst({
         where: {
             OR: [{ id: tenantIdentifier }, { tenantId: tenantIdentifier }]
@@ -642,31 +853,17 @@ async function extendSubscription(tenantIdentifier, { days, plan = "ACTIVE_PAID"
 
     if (!tenant) throw new AppError("Tenant not found", 404, "TENANT_NOT_FOUND");
 
-    const planUpper = String(plan || "ACTIVE_PAID").toUpperCase();
-    const planDaysLookup = {
-        TRIAL: 30,
-        ACTIVE_TRIAL: 30,
-        "1_MONTH_TRIAL": 30,
-        QUARTERLY: 90,
-        "3_MONTHS": 90,
-        SEMI_ANNUAL: 180,
-        "6_MONTHS": 180,
-        ANNUAL: 365,
-        "1_YEAR": 365,
-        LIFETIME: 36500,
-        ENTERPRISE_LIFETIME: 36500
-    };
-    const resolvedDays = Number(days || planDaysLookup[planUpper] || 30);
-    const isLifetime = planUpper.includes("LIFETIME") || resolvedDays >= 36500;
-    const isTrial = planUpper === "TRIAL" || planUpper === "ACTIVE_TRIAL" || planUpper === "1_MONTH_TRIAL";
+    const resolvedPlan = resolveSubscriptionPlan(plan, {
+        days,
+        packageCode,
+        maxUsersLimit,
+        authorizedModules
+    });
+    const resolvedDays = resolvedPlan.days;
+    const isLifetime = resolvedPlan.isLifetime;
+    const isTrial = resolvedPlan.isTrial;
     const resolvedStatus = isTrial ? "ACTIVE_TRIAL" : "ACTIVE_PAID";
-    const resolvedPlanName = isLifetime
-        ? "ENTERPRISE_LIFETIME"
-        : isTrial
-            ? "ENTERPRISE_TRIAL"
-            : planUpper === "ACTIVE_PAID"
-                ? "ENTERPRISE_PAID"
-                : planUpper;
+    const resolvedPlanName = resolvedPlan.planName;
 
     const activeSub = tenant.subscriptions[0];
     const now = new Date();
@@ -681,10 +878,13 @@ async function extendSubscription(tenantIdentifier, { days, plan = "ACTIVE_PAID"
                 where: { id: activeSub.id },
                 data: {
                     trialEndDate: newExpiry,
+                    subscriptionStartDate: isTrial ? activeSub.subscriptionStartDate : (activeSub.subscriptionStartDate || now),
                     subscriptionEndDate: isTrial ? null : newExpiry,
                     status: resolvedStatus,
                     plan: resolvedPlanName,
-                    billingCycle: isLifetime ? "LIFETIME" : activeSub.billingCycle || "MONTHLY"
+                    billingCycle: resolvedPlan.billingCycle,
+                    maxUsersLimit: resolvedPlan.maxUsersLimit,
+                    authorizedModules: resolvedPlan.authorizedModules
                 }
             });
         } else {
@@ -697,8 +897,11 @@ async function extendSubscription(tenantIdentifier, { days, plan = "ACTIVE_PAID"
                     status: resolvedStatus,
                     trialStartDate: now,
                     trialEndDate: newExpiry,
+                    subscriptionStartDate: isTrial ? null : now,
                     subscriptionEndDate: isTrial ? null : newExpiry,
-                    billingCycle: isLifetime ? "LIFETIME" : "MONTHLY"
+                    billingCycle: resolvedPlan.billingCycle,
+                    maxUsersLimit: resolvedPlan.maxUsersLimit,
+                    authorizedModules: resolvedPlan.authorizedModules
                 }
             });
         }
@@ -707,6 +910,8 @@ async function extendSubscription(tenantIdentifier, { days, plan = "ACTIVE_PAID"
             where: { id: tenant.id },
             data: {
                 systemLocked: false,
+                lockReason: null,
+                lockedAt: null,
                 status: resolvedStatus
             }
         });
@@ -727,7 +932,9 @@ async function extendSubscription(tenantIdentifier, { days, plan = "ACTIVE_PAID"
         tenantId: tenant.tenantId,
         subscriptionId: updated.subscriptionId,
         plan: updated.plan,
+        billingCycle: updated.billingCycle,
         status: updated.status,
+        maxUsersLimit: updated.maxUsersLimit,
         newExpiry: updated.trialEndDate,
         message: isLifetime
             ? "Lifetime subscription activated permanently."
@@ -994,8 +1201,10 @@ async function updateTenantLifecycleStatus(tenantIdentifier, { action, reason },
         REQUEST_VERIFICATION: { status: "VERIFICATION_REQUIRED", systemLocked: false, auditAction: "TENANT_VERIFICATION_REQUESTED" },
         ACTIVATE: { status: "ACTIVE_PAID", systemLocked: false, auditAction: "TENANT_ACCOUNT_ACTIVATED" },
         SUSPEND: { status: "SUSPENDED", systemLocked: true, auditAction: "TENANT_ACCOUNT_SUSPENDED" },
+        TERMINATE: { status: "TERMINATED", systemLocked: true, auditAction: "TENANT_ACCOUNT_TERMINATED" },
         ARCHIVE: { status: "ARCHIVED", systemLocked: true, auditAction: "TENANT_ACCOUNT_ARCHIVED" },
-        RESTORE: { status: "ACTIVE_TRIAL", systemLocked: false, auditAction: "TENANT_ACCOUNT_RESTORED" }
+        RESTORE: { status: "ACTIVE_TRIAL", systemLocked: false, auditAction: "TENANT_ACCOUNT_RESTORED" },
+        REACTIVATE: { status: "ACTIVE_PAID", systemLocked: false, auditAction: "TENANT_ACCOUNT_REACTIVATED" }
     };
 
     const normalizedAction = String(action || "").toUpperCase();
@@ -1159,7 +1368,7 @@ async function resetTenantAdministrator(tenantIdentifier, { newPassword } = {}, 
  * Reset Tenant Subscription to a Fresh Cycle
  * Strictly under Developer Authority
  */
-async function resetTenantSubscription(tenantIdentifier, { plan = "ENTERPRISE_TRIAL", days = 30, price = 0, currency = "USD" } = {}, developerUserId) {
+async function resetTenantSubscription(tenantIdentifier, { plan = "3_MONTH_TRIAL", days = 90, price = 0, currency = "USD" } = {}, developerUserId) {
     const tenant = await prisma.tenant.findFirst({
         where: {
             OR: [{ id: tenantIdentifier }, { tenantId: tenantIdentifier }, { tenantCode: tenantIdentifier }]
@@ -1444,6 +1653,9 @@ async function getTenantAnalyticsCenter() {
 }
 
 module.exports = {
+    getOnboardingCatalogue,
+    sendOnboardingOtp,
+    verifyOnboardingOtp,
     registerTenant,
     approveAndProvisionTenant,
     getDeveloperConsoleSummary,
