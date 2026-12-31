@@ -45,7 +45,7 @@ if (typeof window !== 'undefined') {
   window.gbsBrainNotify = emitBrainEvent;
 }
 
-export default function SystemFeedbackBrain({ currentRole, activeModule }) {
+export default function SystemFeedbackBrain({ currentRole, activeModule, dockInline = false }) {
   const { t } = useLocale();
   const [events, setEvents] = useState([
     {
@@ -202,16 +202,27 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
       {/* Persistent Collapsible System Brain Command & Feedback Bar */}
       <div
         className="gbs-brain-bar no-print"
-        style={{
-          position: 'fixed',
-          bottom: '8px',
-          right: '14px',
-          left: '14px',
-          maxWidth: '1560px',
-          margin: '0 auto',
-          zIndex: 9990,
-          pointerEvents: 'none',
-        }}
+        style={
+          dockInline
+            ? {
+                position: 'relative',
+                width: '100%',
+                maxWidth: '1560px',
+                margin: '10px auto 14px',
+                padding: '0 22px',
+                zIndex: 30,
+              }
+            : {
+                position: 'fixed',
+                bottom: '8px',
+                right: '14px',
+                left: '14px',
+                maxWidth: '1560px',
+                margin: '0 auto',
+                zIndex: 9990,
+                pointerEvents: 'none',
+              }
+        }
       >
         {expanded && (
           <div

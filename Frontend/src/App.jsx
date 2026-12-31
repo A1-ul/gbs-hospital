@@ -2141,35 +2141,33 @@ export default function App() {
         onAttendanceUpdated={() => refreshAttendanceGateStatus(currentUser)}
       />
 
-      {/* Global Non-Developer Sticky Footer Scroll & Back Controls */}
-      {!isDeveloperRoute(activeModule) && (
+      {/* Non-Developer Sub-Page Back Floating Pill (Shown only on Sub-Modules / Detail Views, Zero Footer Overlap on Home) */}
+      {!isDeveloperRoute(activeModule) && (activeDetail || activeModule !== 'OVERVIEW') && (
         <div
           className="no-print"
           style={{
             position: 'fixed',
-            bottom: '54px',
-            right: '14px',
+            bottom: '16px',
+            right: '16px',
             zIndex: 85,
             display: 'flex',
             gap: '5px',
-            padding: '4px 7px',
+            padding: '5px 8px',
             borderRadius: '999px',
             background: '#6E0D14',
-            border: '1px solid #D98A16',
+            border: '1.5px solid #D98A16',
             boxShadow: '0 8px 24px rgba(77, 6, 11, 0.45)'
           }}
         >
-          {(activeDetail || activeModule !== 'OVERVIEW') && (
-            <button
-              type="button"
-              onClick={handleNavigateBack}
-              className="btn-gold"
-              style={{ padding: '4px 10px', fontSize: '0.72rem', borderRadius: '999px' }}
-              aria-label="Back to previous page"
-            >
-              ← {t('nav.back', 'Back')}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleNavigateBack}
+            className="btn-gold"
+            style={{ padding: '4px 10px', fontSize: '0.72rem', borderRadius: '999px' }}
+            aria-label="Back to previous page"
+          >
+            ← {t('nav.back', 'Back')}
+          </button>
           <button
             type="button"
             onClick={() => scrollPageToTop()}
@@ -2194,8 +2192,8 @@ export default function App() {
       {/* Global Click-to-Preview Image Lightbox */}
       <ImagePreviewModal />
 
-      {/* Central GBS System Feedback Brain */}
-      <SystemFeedbackBrain currentRole={currentRole} activeModule={activeModule} />
+      {/* Central GBS System Feedback Brain (Docked Cleanly in Flow on Blueprint Dashboard) */}
+      <SystemFeedbackBrain currentRole={currentRole} activeModule={activeModule} dockInline={!isDeveloperRoute(activeModule)} />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { offlineStore } from '../services/offline.store';
 import { useLocale } from '../context/LocaleContext';
 import { useTheme } from '../context/ThemeContext';
 import { ROLES } from './Header';
+import { scrollPageToTop, scrollPageToBottom } from '../services/navigation.manager';
 
 const ROLE_DIRECTION_GUIDES = Object.freeze({
   ADMINISTRATOR: {
@@ -738,18 +739,20 @@ export function BlueprintDashboardShell({
           </div>
         )}
 
-        {/* Simple English Role Movement & Directions Bar */}
+        {/* Active Page Content (Row 1 KPIs -> Row 2 Analytics/Quick Actions/Status -> Row 3 Activities/Calendar/Notifications Directly Below Header) */}
+        {children}
+
+        {/* Simple English Role Movement & Directions Bar (Tucked Cleanly Below Blueprint Grid) */}
         <div
           className="glass-panel"
           style={{
             padding: '10px 16px',
-            marginBottom: '14px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '10px',
-            borderLeft: '4px solid #C29B4F'
+            borderLeft: '4px solid #D98A16'
           }}
         >
           <div style={{ fontSize: '0.8rem', color: 'var(--text-main)' }}>
@@ -776,9 +779,6 @@ export function BlueprintDashboardShell({
           </div>
         </div>
 
-        {/* Active Page Content */}
-        {children}
-
         {/* Blueprint Bottom Status & Copyright Bar */}
         <footer className="gbs-blueprint-footer no-print">
           <div>
@@ -788,6 +788,22 @@ export function BlueprintDashboardShell({
             “INTELLIGENCE TALKS TO WISDOM”
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => scrollPageToTop()}
+              style={{ background: 'transparent', border: '1px solid #E8D4B4', borderRadius: '6px', padding: '2px 8px', color: 'inherit', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+              aria-label="Scroll to top of page"
+            >
+              ↑ Top
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollPageToBottom()}
+              style={{ background: 'transparent', border: '1px solid #E8D4B4', borderRadius: '6px', padding: '2px 8px', color: 'inherit', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+              aria-label="Scroll to bottom of page"
+            >
+              ↓ Bottom
+            </button>
             <button
               type="button"
               onClick={() => onOpenDetail({ detailType: 'VIEW_SYSTEM_INFORMATION', moduleKey: activeModule, recordId: 'live' })}
