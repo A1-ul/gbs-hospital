@@ -98,10 +98,10 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
   const latest = events[0];
 
   const getColors = (type) => {
-    if (type === 'success') return { border: 'rgba(16,185,129,0.65)', bg: 'rgba(6,78,59,0.92)', text: '#6ee7b7', Icon: CheckCircle2 };
-    if (type === 'warning') return { border: 'rgba(245,158,11,0.72)', bg: 'rgba(120,53,15,0.92)', text: '#fcd34d', Icon: AlertTriangle };
-    if (type === 'error') return { border: 'rgba(239,68,68,0.75)', bg: 'rgba(127,29,29,0.94)', text: '#fca5a5', Icon: XCircle };
-    return { border: 'rgba(229,195,88,0.65)', bg: 'rgba(24,20,14,0.92)', text: '#fde68a', Icon: Activity };
+    if (type === 'success') return { border: 'rgba(52,211,153,0.75)', bg: 'rgba(9,24,48,0.96)', text: '#6ee7b7', Icon: CheckCircle2 };
+    if (type === 'warning') return { border: 'rgba(231,207,136,0.8)', bg: 'rgba(9,24,48,0.96)', text: '#FCD34D', Icon: AlertTriangle };
+    if (type === 'error') return { border: 'rgba(252,165,165,0.8)', bg: 'rgba(9,24,48,0.96)', text: '#FCA5A5', Icon: XCircle };
+    return { border: 'rgba(194,155,79,0.78)', bg: 'rgba(9,24,48,0.96)', text: '#E7CF88', Icon: Activity };
   };
 
   const handleCopyText = async (txt, label) => {
@@ -291,8 +291,8 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
                         gap: '10px',
                         padding: '6px 10px',
                         borderRadius: '6px',
-                        background: 'rgba(6,12,24,0.78)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'rgba(9,24,48,0.92)',
+                        border: '1px solid rgba(194,155,79,0.28)',
                         fontSize: '0.76rem',
                         flexWrap: 'wrap',
                       }}
@@ -338,8 +338,8 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
           onClick={() => setExpanded((v) => !v)}
           style={{
             cursor: 'pointer',
-            background: 'linear-gradient(90deg, rgba(24,19,12,0.92) 0%, rgba(42,33,18,0.94) 50%, rgba(20,16,10,0.92) 100%)',
-            border: '1px solid rgba(229,195,88,0.58)',
+            background: 'linear-gradient(90deg, #091830 0%, #0E2346 50%, #091830 100%)',
+            border: '1.5px solid #C29B4F',
             borderRadius: '8px',
             padding: '6px 12px',
             display: 'flex',
@@ -347,7 +347,7 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '6px 12px',
-            boxShadow: '0 6px 20px rgba(0,0,0,0.72)',
+            boxShadow: '0 6px 20px rgba(9,24,48,0.55)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '180px', flex: '1 1 240px', overflow: 'hidden' }}>

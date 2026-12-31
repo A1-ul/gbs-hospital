@@ -286,6 +286,14 @@ export default function MainLoginPage({
 
   const isSignUp = mode === 'signup';
   const isForgot = mode === 'forgot';
+  const isLightTheme = themeMode === 'light';
+  const authCardBg = isLightTheme ? '#F7F5EF' : '#091830';
+  const authInputBg = isLightTheme ? '#FFFFFF' : '#091830';
+  const authInputText = isLightTheme ? '#1B1A1B' : '#F7F5EF';
+  const authHeadingColor = isLightTheme ? '#091830' : '#E7CF88';
+  const authLabelColor = isLightTheme ? '#745418' : '#E7CF88';
+  const authMutedColor = isLightTheme ? '#333B48' : '#D8D2C5';
+  const authSubBg = isLightTheme ? '#FFFFFF' : 'rgba(9, 24, 48, 0.9)';
 
   return (
     <div
@@ -420,7 +428,7 @@ export default function MainLoginPage({
               borderRadius: '999px',
               fontSize: '0.72rem',
               fontWeight: 700,
-              background: 'rgba(15, 27, 49, 0.9)',
+              background: '#091830',
               border: `1px solid ${connColor}`,
               color: connColor,
               cursor: 'pointer'
@@ -520,8 +528,8 @@ export default function MainLoginPage({
               style={{
                 padding: '5px 8px',
                 borderRadius: '6px',
-                background: 'rgba(15, 27, 49, 0.92)',
-                border: '1px solid rgba(194, 155, 79, 0.45)',
+                background: '#091830',
+                border: '1px solid rgba(194, 155, 79, 0.55)',
                 color: '#F7F5EF',
                 fontSize: '0.74rem'
               }}
@@ -543,8 +551,8 @@ export default function MainLoginPage({
               style={{
                 padding: '5px 8px',
                 borderRadius: '6px',
-                background: 'rgba(15, 27, 49, 0.92)',
-                border: '1px solid rgba(194, 155, 79, 0.45)',
+                background: '#091830',
+                border: '1px solid rgba(194, 155, 79, 0.55)',
                 color: '#F7F5EF',
                 fontSize: '0.74rem',
                 maxWidth: '175px'
@@ -558,7 +566,7 @@ export default function MainLoginPage({
             </select>
           </label>
 
-          <div style={{ display: 'inline-flex', gap: '4px', background: 'rgba(15, 27, 49, 0.9)', padding: '3px', borderRadius: '7px', border: '1px solid rgba(194, 155, 79, 0.35)' }}>
+          <div style={{ display: 'inline-flex', gap: '4px', background: '#091830', padding: '3px', borderRadius: '7px', border: '1px solid rgba(194, 155, 79, 0.5)' }}>
             {(themes || [{ id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }, { id: 'high-contrast', label: 'Contrast' }]).map((tm) => {
               const active = themeMode === tm.id;
               return (
@@ -794,7 +802,7 @@ export default function MainLoginPage({
           </div>
 
           {/* Right Panel: Blueprint "Sign In to Your Account" Medallion Card */}
-          <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: '12px', background: 'rgba(9, 24, 48, 0.96)' }}>
+          <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: '12px', background: authCardBg, color: authInputText }}>
             {/* Centered Official System Crest Medallion & Greeting */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '6px' }}>
               <button
@@ -805,11 +813,11 @@ export default function MainLoginPage({
                   width: '64px',
                   height: '64px',
                   borderRadius: '50%',
-                  border: '2px solid #E7CF88',
+                  border: '2px solid #C29B4F',
                   background: '#091830',
                   padding: '4px',
                   cursor: 'default',
-                  boxShadow: '0 6px 20px rgba(0, 0, 0, 0.55)'
+                  boxShadow: '0 6px 20px rgba(9, 24, 48, 0.38)'
                 }}
               >
                 <img
@@ -819,14 +827,14 @@ export default function MainLoginPage({
                   style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '50%' }}
                 />
               </button>
-              <h2 style={{ margin: '2px 0 0', fontSize: '1.28rem', fontWeight: 800, color: '#E7CF88' }}>
+              <h2 style={{ margin: '2px 0 0', fontSize: '1.28rem', fontWeight: 800, color: authHeadingColor }}>
                 {isSignUp
                   ? 'Create Staff / Patient Account'
                   : isForgot
                     ? 'Reset Your Password'
                     : 'Sign In to Your Account'}
               </h2>
-              <p style={{ margin: 0, fontSize: '0.76rem', color: '#D8D2C5' }}>
+              <p style={{ margin: 0, fontSize: '0.76rem', color: authMutedColor }}>
                 Select your role and enter your credentials to continue
               </p>
             </div>
@@ -875,7 +883,7 @@ export default function MainLoginPage({
             {!isForgot && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#E7CF88', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: authLabelColor, marginBottom: '4px' }}>
                     Select Your Role *
                   </label>
                   <select
@@ -889,9 +897,9 @@ export default function MainLoginPage({
                       width: '100%',
                       padding: '9px 12px',
                       borderRadius: '8px',
-                      background: 'rgba(6, 15, 31, 0.92)',
+                      background: authInputBg,
                       border: '1.5px solid #C29B4F',
-                      color: '#FFFFFF',
+                      color: authInputText,
                       fontSize: '0.86rem',
                       fontWeight: 600
                     }}
@@ -905,7 +913,7 @@ export default function MainLoginPage({
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#BAA479', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: authLabelColor, textTransform: 'uppercase' }}>
                     Quick Role Picker ({selectableRoles.length} Portals)
                   </span>
                   <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
@@ -924,10 +932,10 @@ export default function MainLoginPage({
                           padding: '2px 8px',
                           borderRadius: '10px',
                           fontSize: '0.65rem',
-                          fontWeight: roleCategory === cat.id ? 700 : 500,
-                          border: roleCategory === cat.id ? '1px solid #C29B4F' : '1px solid rgba(194,155,79,0.25)',
-                          background: roleCategory === cat.id ? '#C29B4F' : 'rgba(15, 27, 49, 0.7)',
-                          color: roleCategory === cat.id ? '#091830' : '#E7CF88',
+                          fontWeight: roleCategory === cat.id ? 700 : 600,
+                          border: roleCategory === cat.id ? '1px solid #C29B4F' : '1px solid rgba(194,155,79,0.45)',
+                          background: roleCategory === cat.id ? '#091830' : authInputBg,
+                          color: roleCategory === cat.id ? '#E7CF88' : authHeadingColor,
                           cursor: 'pointer',
                           whiteSpace: 'nowrap'
                         }}
@@ -947,8 +955,8 @@ export default function MainLoginPage({
                     overflowY: 'auto',
                     padding: '4px',
                     borderRadius: '8px',
-                    background: 'rgba(6, 15, 31, 0.7)',
-                    border: '1px solid rgba(194, 155, 79, 0.22)'
+                    background: authSubBg,
+                    border: '1px solid rgba(194, 155, 79, 0.38)'
                   }}
                 >
                   {visibleCategoryRoles.map((r) => {
@@ -967,9 +975,13 @@ export default function MainLoginPage({
                           gap: '7px',
                           padding: '5px 7px',
                           borderRadius: '7px',
-                          border: isSelected ? '1.5px solid #E7CF88' : '1px solid rgba(194, 155, 79, 0.22)',
-                          background: isSelected ? 'rgba(194, 155, 79, 0.24)' : 'rgba(9, 24, 48, 0.85)',
-                          color: isSelected ? '#FFFFFF' : '#E2E8F0',
+                          border: isSelected ? '1.5px solid #C29B4F' : '1px solid rgba(194, 155, 79, 0.3)',
+                          background: isSelected
+                            ? (isLightTheme ? '#091830' : 'rgba(194, 155, 79, 0.24)')
+                            : (isLightTheme ? '#F7F5EF' : '#091830'),
+                          color: isSelected
+                            ? (isLightTheme ? '#E7CF88' : '#FFFFFF')
+                            : (isLightTheme ? '#1B1A1B' : '#F7F5EF'),
                           cursor: 'pointer',
                           textAlign: 'left',
                           fontSize: '0.71rem',
@@ -984,7 +996,7 @@ export default function MainLoginPage({
                             height: '22px',
                             borderRadius: '50%',
                             objectFit: 'cover',
-                            border: isSelected ? '1.5px solid #E7CF88' : '1px solid rgba(255,255,255,0.2)',
+                            border: isSelected ? '1.5px solid #E7CF88' : '1px solid rgba(194, 155, 79, 0.45)',
                             flexShrink: 0
                           }}
                         />
@@ -1009,9 +1021,9 @@ export default function MainLoginPage({
                   gap: '8px',
                   padding: '10px 12px',
                   borderRadius: '8px',
-                  background: 'rgba(239, 68, 68, 0.16)',
-                  border: '1px solid #ef4444',
-                  color: '#fecaca',
+                  background: isLightTheme ? '#FEF2F2' : '#091830',
+                  border: '1.5px solid #B91C1C',
+                  color: isLightTheme ? '#991B1B' : '#FCA5A5',
                   fontSize: '0.8rem'
                 }}
               >
@@ -1029,9 +1041,9 @@ export default function MainLoginPage({
                   gap: '8px',
                   padding: '10px 12px',
                   borderRadius: '8px',
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  border: '1px solid #10b981',
-                  color: '#a7f3d0',
+                  background: isLightTheme ? '#ECFDF5' : '#091830',
+                  border: '1.5px solid #047857',
+                  color: isLightTheme ? '#065F46' : '#6EE7B7',
                   fontSize: '0.8rem'
                 }}
               >
@@ -1054,9 +1066,9 @@ export default function MainLoginPage({
                       style={{
                         padding: '10px 12px',
                         borderRadius: '8px',
-                        background: 'rgba(6, 15, 31, 0.9)',
-                        border: '1px solid rgba(194, 155, 79, 0.35)',
-                        color: '#FFFFFF',
+                        background: authInputBg,
+                        border: '1.5px solid #C29B4F',
+                        color: authInputText,
                         fontSize: '0.86rem'
                       }}
                     />
@@ -1069,9 +1081,9 @@ export default function MainLoginPage({
                       style={{
                         padding: '10px 12px',
                         borderRadius: '8px',
-                        background: 'rgba(6, 15, 31, 0.9)',
-                        border: '1px solid rgba(194, 155, 79, 0.35)',
-                        color: '#FFFFFF',
+                        background: authInputBg,
+                        border: '1.5px solid #C29B4F',
+                        color: authInputText,
                         fontSize: '0.86rem'
                       }}
                     />
@@ -1084,9 +1096,9 @@ export default function MainLoginPage({
                     style={{
                       padding: '10px 12px',
                       borderRadius: '8px',
-                      background: 'rgba(6, 15, 31, 0.9)',
-                      border: '1px solid rgba(194, 155, 79, 0.35)',
-                      color: '#FFFFFF',
+                      background: authInputBg,
+                      border: '1.5px solid #C29B4F',
+                      color: authInputText,
                       fontSize: '0.86rem'
                     }}
                   />
@@ -1096,7 +1108,7 @@ export default function MainLoginPage({
               <div style={{ position: 'relative' }}>
                 <Mail
                   size={15}
-                  style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#C29B4F' }}
+                  style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: authLabelColor }}
                 />
                 <input
                   type="email"
@@ -1109,9 +1121,9 @@ export default function MainLoginPage({
                     width: '100%',
                     padding: '10px 12px 10px 36px',
                     borderRadius: '8px',
-                    background: 'rgba(6, 15, 31, 0.9)',
-                    border: '1px solid rgba(194, 155, 79, 0.35)',
-                    color: '#FFFFFF',
+                    background: authInputBg,
+                    border: '1.5px solid #C29B4F',
+                    color: authInputText,
                     fontSize: '0.88rem'
                   }}
                 />
@@ -1121,7 +1133,7 @@ export default function MainLoginPage({
                 <div style={{ position: 'relative' }}>
                   <Lock
                     size={15}
-                    style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#C29B4F' }}
+                    style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: authLabelColor }}
                   />
                   <input
                     type={showPassword ? 'text' : 'password'}
@@ -1135,9 +1147,9 @@ export default function MainLoginPage({
                       width: '100%',
                       padding: '10px 38px 10px 36px',
                       borderRadius: '8px',
-                      background: 'rgba(6, 15, 31, 0.9)',
-                      border: '1px solid rgba(194, 155, 79, 0.35)',
-                      color: '#FFFFFF',
+                      background: authInputBg,
+                      border: '1.5px solid #C29B4F',
+                      color: authInputText,
                       fontSize: '0.88rem'
                     }}
                   />
@@ -1152,7 +1164,7 @@ export default function MainLoginPage({
                       transform: 'translateY(-50%)',
                       background: 'transparent',
                       border: 'none',
-                      color: '#BAA479',
+                      color: authLabelColor,
                       cursor: 'pointer',
                       padding: '2px'
                     }}
@@ -1164,7 +1176,7 @@ export default function MainLoginPage({
 
               {!isSignUp && !isForgot && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', gap: '8px', flexWrap: 'wrap' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#D8D2C5', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: authMutedColor, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                     <input
                       type="checkbox"
                       checked={rememberMe}
@@ -1182,10 +1194,10 @@ export default function MainLoginPage({
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      color: '#E7CF88',
+                      color: authHeadingColor,
                       cursor: 'pointer',
                       fontSize: '0.76rem',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       textDecoration: 'underline'
                     }}
                   >
@@ -1197,7 +1209,7 @@ export default function MainLoginPage({
               {isForgot && resetRequested && (
                 <>
                   {devResetHint && (
-                    <div style={{ fontSize: '0.75rem', padding: '8px 10px', borderRadius: '6px', background: 'rgba(194, 155, 79, 0.16)', border: '1px solid #C29B4F', color: '#E7CF88' }}>
+                    <div style={{ fontSize: '0.75rem', padding: '8px 10px', borderRadius: '6px', background: 'rgba(194, 155, 79, 0.16)', border: '1px solid #C29B4F', color: authHeadingColor }}>
                       Non-production recovery code: <strong>{devResetHint}</strong>
                     </div>
                   )}
@@ -1210,9 +1222,9 @@ export default function MainLoginPage({
                     style={{
                       padding: '10px 12px',
                       borderRadius: '8px',
-                      background: 'rgba(6, 15, 31, 0.9)',
-                      border: '1px solid rgba(194, 155, 79, 0.35)',
-                      color: '#FFFFFF',
+                      background: authInputBg,
+                      border: '1.5px solid #C29B4F',
+                      color: authInputText,
                       fontSize: '0.86rem'
                     }}
                   />
@@ -1227,9 +1239,9 @@ export default function MainLoginPage({
                       style={{
                         padding: '10px 12px',
                         borderRadius: '8px',
-                        background: 'rgba(6, 15, 31, 0.9)',
-                        border: '1px solid rgba(194, 155, 79, 0.35)',
-                        color: '#FFFFFF',
+                        background: authInputBg,
+                        border: '1.5px solid #C29B4F',
+                        color: authInputText,
                         fontSize: '0.86rem'
                       }}
                     />
@@ -1243,9 +1255,9 @@ export default function MainLoginPage({
                       style={{
                         padding: '10px 12px',
                         borderRadius: '8px',
-                        background: 'rgba(6, 15, 31, 0.9)',
-                        border: '1px solid rgba(194, 155, 79, 0.35)',
-                        color: '#FFFFFF',
+                        background: authInputBg,
+                        border: '1.5px solid #C29B4F',
+                        color: authInputText,
                         fontSize: '0.86rem'
                       }}
                     />
@@ -1254,7 +1266,7 @@ export default function MainLoginPage({
               )}
 
               {isSignUp && (
-                <div style={{ fontSize: '0.73rem', color: '#E7CF88', padding: '7px 10px', borderRadius: '6px', background: 'rgba(194, 155, 79, 0.12)', border: '1px solid rgba(194, 155, 79, 0.3)' }}>
+                <div style={{ fontSize: '0.73rem', color: authHeadingColor, padding: '7px 10px', borderRadius: '6px', background: 'rgba(194, 155, 79, 0.16)', border: '1px solid #C29B4F' }}>
                   {selectedRole === 'ADMINISTRATOR'
                     ? 'Institutional Administrator accounts require GBS Platform approval prior to activation.'
                     : `Registering as ${currentRoleObj.name}. Hospital Administrator approval is required before login.`}
@@ -1264,8 +1276,25 @@ export default function MainLoginPage({
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-gold"
-                style={{ width: '100%', padding: '11px', fontSize: '0.92rem', fontWeight: 800, marginTop: '2px' }}
+                style={{
+                  width: '100%',
+                  padding: '11px',
+                  fontSize: '0.92rem',
+                  fontWeight: 800,
+                  marginTop: '2px',
+                  borderRadius: '8px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  cursor: loading ? 'wait' : 'pointer',
+                  background: isLightTheme
+                    ? 'linear-gradient(135deg, #091830 0%, #0E2346 100%)'
+                    : 'linear-gradient(135deg, #C29B4F 0%, #E7CF88 100%)',
+                  color: isLightTheme ? '#E7CF88' : '#091830',
+                  border: '1.5px solid #C29B4F',
+                  boxShadow: '0 6px 18px rgba(9, 24, 48, 0.35)'
+                }}
               >
                 <LogIn size={16} />{' '}
                 {loading
@@ -1297,10 +1326,10 @@ export default function MainLoginPage({
 
             {/* OR Divider + Create / Organization / Walkthrough */}
             {!isForgot && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#BAA479', fontSize: '0.7rem', fontWeight: 700 }}>
-                <span style={{ flex: 1, height: '1px', background: 'rgba(194, 155, 79, 0.28)' }} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: authLabelColor, fontSize: '0.7rem', fontWeight: 700 }}>
+                <span style={{ flex: 1, height: '1px', background: 'rgba(194, 155, 79, 0.38)' }} />
                 <span>OR</span>
-                <span style={{ flex: 1, height: '1px', background: 'rgba(194, 155, 79, 0.28)' }} />
+                <span style={{ flex: 1, height: '1px', background: 'rgba(194, 155, 79, 0.38)' }} />
               </div>
             )}
 
@@ -1332,15 +1361,15 @@ export default function MainLoginPage({
               <div
                 style={{
                   paddingTop: '10px',
-                  borderTop: '1px solid rgba(194, 155, 79, 0.25)',
+                  borderTop: '1px solid rgba(194, 155, 79, 0.35)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '6px'
                 }}
               >
-                <div style={{ fontSize: '0.72rem', color: '#D6D3CB', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ fontSize: '0.72rem', color: authMutedColor, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span>Practice safely with the live-parity Training Demo:</span>
-                  <span style={{ color: '#E7CF88', fontWeight: 700 }}>10 Entries Trial</span>
+                  <span style={{ color: authLabelColor, fontWeight: 700 }}>10 Entries Trial</span>
                 </div>
                 <button
                   type="button"
@@ -1363,8 +1392,8 @@ export default function MainLoginPage({
               </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '0.72rem', color: '#BAA479', paddingTop: '2px' }}>
-              <Shield size={13} style={{ color: '#34d399' }} />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '0.72rem', color: authMutedColor, paddingTop: '2px' }}>
+              <Shield size={13} style={{ color: isLightTheme ? '#047857' : '#34d399' }} />
               <span>Secure &amp; Trusted • Protected Healthcare Access</span>
             </div>
           </div>
@@ -1458,7 +1487,7 @@ export default function MainLoginPage({
             position: 'fixed',
             inset: 0,
             zIndex: 70,
-            background: 'rgba(6, 12, 24, 0.82)',
+            background: 'rgba(9, 24, 48, 0.92)',
             backdropFilter: 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
@@ -1495,7 +1524,7 @@ export default function MainLoginPage({
             <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: '#BAA479', lineHeight: 1.5 }}>
               Install the full GBS Hospital Management System directly on your phone, tablet, or computer. It stays connected to live hospital records and upgrades automatically whenever new versions are published.
             </p>
-            <div style={{ background: 'rgba(15, 27, 49, 0.9)', border: '1px solid rgba(194, 155, 79, 0.35)', borderRadius: '10px', padding: '14px', fontSize: '0.8rem', lineHeight: 1.65 }}>
+            <div style={{ background: '#091830', border: '1px solid rgba(194, 155, 79, 0.45)', borderRadius: '10px', padding: '14px', fontSize: '0.8rem', lineHeight: 1.65 }}>
               {pwaState.platform === 'ios' ? (
                 <>
                   <strong style={{ color: '#E7CF88' }}>On iPhone / iPad (Safari):</strong>

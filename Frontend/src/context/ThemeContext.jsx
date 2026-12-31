@@ -61,7 +61,7 @@ function readStoredValue(key, validSet, fallback) {
 
 export function ThemeProvider({ children }) {
   const [themeMode, setThemeModeState] = useState(() =>
-    readStoredValue(THEME_STORAGE_KEY, VALID_THEMES, 'dark')
+    readStoredValue(THEME_STORAGE_KEY, VALID_THEMES, 'light')
   );
   const [textSize, setTextSizeState] = useState(() =>
     readStoredValue(TEXT_SIZE_STORAGE_KEY, VALID_TEXT_SIZES, 'md')

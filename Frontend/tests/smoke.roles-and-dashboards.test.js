@@ -430,7 +430,10 @@ test('19. File 10 compliance: Official GBS Brand Colour Standardisation, Light/D
   })(SRC_DIR);
   for (const filePath of allSrcFiles) {
     const content = fs.readFileSync(filePath, 'utf8');
-    assert.ok(!/(?:7f1d1d|450a0a|881337|4c0519)/i.test(content), `Legacy off-brand wine-red colour found in ${path.relative(SRC_DIR, filePath)}`);
+    assert.ok(
+      !/(?:7f1d1d|450a0a|881337|4c0519|127\s*,\s*29\s*,\s*29)/i.test(content),
+      `Legacy off-brand wine-red colour found in ${path.relative(SRC_DIR, filePath)}`
+    );
   }
 
   // 3. ThemeProvider + data-role + Header Display & Accessibility Switcher wired

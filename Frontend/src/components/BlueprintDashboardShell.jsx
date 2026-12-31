@@ -651,9 +651,9 @@ export function BlueprintDashboardShell({
           }}
         >
           <div>
-            © {new Date().getFullYear()} <strong>GBS Company of Management System</strong>. All Rights Reserved.
+            © {new Date().getFullYear()} <strong>GBS Hospital Management System</strong>. All Rights Reserved.
           </div>
-          <div style={{ fontWeight: 800, color: 'var(--text-gold)', letterSpacing: '0.06em' }}>
+          <div style={{ fontWeight: 800, color: '#E7CF88', letterSpacing: '0.06em' }}>
             “INTELLIGENCE TALKS TO WISDOM”
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -699,6 +699,8 @@ export function BlueprintOverviewPanels({
   recentNotifications = []
 }) {
   const { t } = useLocale();
+  const { themeMode } = useTheme();
+  const isLightMode = themeMode === 'light';
   const [periodWindow, setPeriodWindow] = useState('30D');
   const [connState, setConnState] = useState(() => connectionManager.getState());
   const [offlineState, setOfflineState] = useState(() => offlineStore.getSnapshot());
@@ -747,9 +749,9 @@ export function BlueprintOverviewPanels({
   ];
 
   const scheduleEvents = [
-    { dot: '#ef4444', time: '08:00 AM - 04:00 PM', title: `OPD Clinics (${globalStats.opdToday ?? 0} visits today)` },
-    { dot: '#3b82f6', time: 'Morning / Afternoon', title: `Operating Rooms (${globalStats.surgeries ?? 0} scheduled)` },
-    { dot: '#C29B4F', time: '24/7 Active', title: `Wards & Beds (${globalStats.occupiedBeds ?? 0}/${globalStats.totalBeds ?? 0} occupied)` }
+    { dot: '#C29B4F', time: '08:00 AM - 04:00 PM', title: `OPD Clinics (${globalStats.opdToday ?? 0} visits today)` },
+    { dot: '#38bdf8', time: 'Morning / Afternoon', title: `Operating Rooms (${globalStats.surgeries ?? 0} scheduled)` },
+    { dot: '#10b981', time: '24/7 Active', title: `Wards & Beds (${globalStats.occupiedBeds ?? 0}/${globalStats.totalBeds ?? 0} occupied)` }
   ];
 
   return (
@@ -757,135 +759,147 @@ export function BlueprintOverviewPanels({
       {/* Blueprint Row 2: Analytics Overview | Quick Actions | System Status */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(295px, 1fr))', gap: '16px' }}>
         {/* 1. Analytics Overview Panel */}
-        <div className="glass-panel" style={{ padding: '18px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="gbs-blueprint-card">
+          <div className="gbs-blueprint-card-header">
+            <h3>
               <BarChart3 size={16} /> {t('bp.analyticsOverview', 'Analytics Overview')}
             </h3>
             <select
               aria-label="Analytics period selector"
               value={periodWindow}
               onChange={(e) => setPeriodWindow(e.target.value)}
-              style={{ width: 'auto', padding: '4px 10px', fontSize: '0.74rem' }}
+              style={{
+                width: 'auto',
+                padding: '4px 10px',
+                fontSize: '0.74rem',
+                background: '#091830',
+                color: '#E7CF88',
+                border: '1px solid #C29B4F',
+                borderRadius: '6px'
+              }}
             >
               <option value="TODAY">Today Live</option>
               <option value="7D">Last 7 Days</option>
               <option value="30D">Last 30 Days</option>
             </select>
           </div>
-
-          <svg viewBox="0 0 430 165" style={{ width: '100%', height: 'auto', overflow: 'visible' }} role="img" aria-label="Hospital Live Operations Overview Chart">
-            {[30, 68, 106, 140].map((y) => (
-              <line key={y} x1="20" y1={y} x2="415" y2={y} stroke="rgba(186,164,121,0.2)" strokeWidth="1" />
-            ))}
-            <polyline fill="none" stroke="#BAA479" strokeWidth="2.5" strokeDasharray="4 3" points={prevPoints} />
-            <polyline fill="none" stroke="#E7CF88" strokeWidth="3" points={currentPoints} />
-            {chartSeries.map((d, i) => {
-              const x = 30 + i * 74;
-              const cy = 140 - Math.round((d.value / maxVal) * 110);
-              return (
-                <g key={d.label}>
-                  <circle cx={x} cy={cy} r="4.5" fill="#E7CF88" stroke="#091830" strokeWidth="1.5" />
-                  <text x={x} y="158" textAnchor="middle" fill="#BAA479" fontSize="9.5" fontWeight="600">
-                    {d.label}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-            <span>Live Count: {periodWindow} Window</span>
-            <span>Patients: {globalStats.totalPatients ?? 0} • Bills: {globalStats.totalInvoices ?? 0}</span>
+          <div className="gbs-blueprint-card-body">
+            <svg viewBox="0 0 430 165" style={{ width: '100%', height: 'auto', overflow: 'visible' }} role="img" aria-label="Hospital Live Operations Overview Chart">
+              {[30, 68, 106, 140].map((y) => (
+                <line key={y} x1="20" y1={y} x2="415" y2={y} stroke={isLightMode ? 'rgba(9,24,48,0.12)' : 'rgba(186,164,121,0.22)'} strokeWidth="1" />
+              ))}
+              <polyline fill="none" stroke={isLightMode ? '#091830' : '#BAA479'} strokeWidth="2.5" strokeDasharray="4 3" points={prevPoints} />
+              <polyline fill="none" stroke="#C29B4F" strokeWidth="3" points={currentPoints} />
+              {chartSeries.map((d, i) => {
+                const x = 30 + i * 74;
+                const cy = 140 - Math.round((d.value / maxVal) * 110);
+                return (
+                  <g key={d.label}>
+                    <circle cx={x} cy={cy} r="4.5" fill={isLightMode ? '#C29B4F' : '#E7CF88'} stroke="#091830" strokeWidth="1.5" />
+                    <text x={x} y="158" textAnchor="middle" fill={isLightMode ? '#1B1A1B' : '#E7CF88'} fontSize="9.5" fontWeight="700">
+                      {d.label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 'auto' }}>
+              <span>Live Count: {periodWindow} Window</span>
+              <span>Patients: {globalStats.totalPatients ?? 0} • Bills: {globalStats.totalInvoices ?? 0}</span>
+            </div>
           </div>
         </div>
 
         {/* 2. Quick Actions 6-Tile Grid */}
-        <div className="glass-panel" style={{ padding: '18px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="gbs-blueprint-card">
+          <div className="gbs-blueprint-card-header">
+            <h3>
               <FileSpreadsheet size={16} /> {t('bp.quickActions', 'Quick Actions')}
             </h3>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>One-click tasks</span>
+            <span style={{ fontSize: '0.72rem', color: '#BAA479' }}>One-click tasks</span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
-            {quickActions.map((act) => {
-              const Icon = act.icon;
-              return (
-                <button
-                  key={act.label}
-                  type="button"
-                  onClick={act.onClick}
-                  className="glass-panel-subtle"
-                  style={{
-                    padding: '10px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'flex-start',
-                    gap: '4px',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--text-main)'
-                  }}
-                >
-                  <Icon size={16} style={{ color: 'var(--gold-400)' }} />
-                  <div style={{ fontSize: '0.78rem', fontWeight: 700 }}>{act.label}</div>
-                  <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>{act.desc}</div>
-                </button>
-              );
-            })}
+          <div className="gbs-blueprint-card-body">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+              {quickActions.map((act) => {
+                const Icon = act.icon;
+                return (
+                  <button
+                    key={act.label}
+                    type="button"
+                    onClick={act.onClick}
+                    className="glass-panel-subtle"
+                    style={{
+                      padding: '10px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: '4px',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-main)'
+                    }}
+                  >
+                    <Icon size={16} style={{ color: 'var(--text-gold)' }} />
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700 }}>{act.label}</div>
+                    <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>{act.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
         {/* 3. System Status */}
-        <div className="glass-panel" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="gbs-blueprint-card">
+          <div className="gbs-blueprint-card-header">
+            <h3>
               <ShieldCheck size={16} /> {t('bp.systemStatus', 'System Status')}
             </h3>
-            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--status-online)' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#34D399' }}>
               {todayDateObj.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}
             </span>
           </div>
+          <div className="gbs-blueprint-card-body">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {statusRows.map((row) => {
+                const Icon = row.icon;
+                return (
+                  <div
+                    key={row.label}
+                    className="glass-panel-subtle"
+                    style={{ padding: '7px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem' }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: 'var(--text-main)' }}>
+                      <Icon size={13} style={{ color: 'var(--text-gold)' }} /> {row.label}
+                    </span>
+                    <span style={{ fontWeight: 700, color: row.ok ? 'var(--status-online)' : 'var(--status-warning)' }}>
+                      {row.value}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {statusRows.map((row) => {
-              const Icon = row.icon;
-              return (
-                <div
-                  key={row.label}
-                  className="glass-panel-subtle"
-                  style={{ padding: '7px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem' }}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: 'var(--text-main)' }}>
-                    <Icon size={13} style={{ color: 'var(--gold-400)' }} /> {row.label}
-                  </span>
-                  <span style={{ fontWeight: 700, color: row.ok ? 'var(--status-online)' : 'var(--status-warning)' }}>
-                    {row.value}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div
-            style={{
-              marginTop: 'auto',
-              padding: '9px 12px',
-              borderRadius: '8px',
-              background: 'rgba(16, 185, 129, 0.14)',
-              border: '1px solid rgba(52, 211, 153, 0.4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '0.76rem',
-              color: 'var(--status-online)'
-            }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
-              <CheckCircle2 size={15} /> All Systems Secure
-            </span>
-            <span>Ready</span>
+            <div
+              style={{
+                marginTop: 'auto',
+                padding: '9px 12px',
+                borderRadius: '8px',
+                background: isLightMode ? 'rgba(6, 95, 70, 0.1)' : 'rgba(16, 185, 129, 0.14)',
+                border: '1px solid var(--status-online)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: '0.76rem',
+                color: 'var(--status-online)'
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                <CheckCircle2 size={15} /> All Systems Secure
+              </span>
+              <span>Ready</span>
+            </div>
           </div>
         </div>
       </div>
@@ -893,134 +907,164 @@ export function BlueprintOverviewPanels({
       {/* Blueprint Row 3: Recent Activities | Calendar | Notifications */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(295px, 1fr))', gap: '16px' }}>
         {/* Recent Activities */}
-        <div className="glass-panel" style={{ padding: '18px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="gbs-blueprint-card">
+          <div className="gbs-blueprint-card-header">
+            <h3>
               <ClipboardList size={16} /> Recent Activities
             </h3>
             <button
               type="button"
               onClick={() => onOpenDetail({ detailType: 'VIEW_HISTORY', moduleKey: 'OVERVIEW', recordId: 'audit-trail' })}
-              className="btn-outline-gold"
-              style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+              style={{
+                padding: '4px 10px',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                borderRadius: '6px',
+                background: 'rgba(194, 155, 79, 0.16)',
+                border: '1px solid #C29B4F',
+                color: '#E7CF88',
+                cursor: 'pointer'
+              }}
             >
               View All →
             </button>
           </div>
-          {recentAuditLogs.length === 0 ? (
-            <div className="glass-panel-subtle" style={{ padding: '18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-              No recent activity recorded yet.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {recentAuditLogs.slice(0, 4).map((log) => (
-                <div key={log.id} className="glass-panel-subtle" style={{ padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.78rem' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {log.action}
+          <div className="gbs-blueprint-card-body">
+            {recentAuditLogs.length === 0 ? (
+              <div className="glass-panel-subtle" style={{ padding: '18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                No recent activity recorded yet.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {recentAuditLogs.slice(0, 4).map((log) => (
+                  <div key={log.id} className="glass-panel-subtle" style={{ padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.78rem' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {log.action}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {log.description}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {log.description}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenDetail({ detailType: 'VIEW_DETAILS', moduleKey: log.module || 'AUDIT', recordId: log.id, title: log.action, recordData: log })}
+                      className="btn-outline-gold"
+                      style={{ padding: '3px 8px', fontSize: '0.7rem', flexShrink: 0 }}
+                    >
+                      Details
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onOpenDetail({ detailType: 'VIEW_DETAILS', moduleKey: log.module || 'AUDIT', recordId: log.id, title: log.action, recordData: log })}
-                    className="btn-outline-gold"
-                    style={{ padding: '3px 8px', fontSize: '0.7rem', flexShrink: 0 }}
-                  >
-                    Details
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Calendar / Today's Schedule */}
-        <div className="glass-panel" style={{ padding: '18px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="gbs-blueprint-card">
+          <div className="gbs-blueprint-card-header">
+            <h3>
               <Calendar size={16} /> Calendar
             </h3>
             <button
               type="button"
               onClick={() => onOpenDetail({ detailType: 'VIEW_RECORDS', moduleKey: 'SURGERY', recordId: 'surgeries-scheduled', title: 'Hospital Calendar & Scheduled Care' })}
-              className="btn-outline-gold"
-              style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+              style={{
+                padding: '4px 10px',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                borderRadius: '6px',
+                background: 'rgba(194, 155, 79, 0.16)',
+                border: '1px solid #C29B4F',
+                color: '#E7CF88',
+                cursor: 'pointer'
+              }}
             >
               View Calendar →
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '92px 1fr', gap: '12px', alignItems: 'center' }}>
-            <div className="glass-panel-subtle" style={{ padding: '12px 8px', textAlign: 'center', borderColor: 'var(--border-gold)' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                {todayDateObj.toLocaleDateString(undefined, { weekday: 'short' })}
-              </div>
-              <div style={{ fontSize: '1.9rem', fontWeight: 900, color: 'var(--text-gold)', lineHeight: 1.1 }}>
-                {String(todayDateObj.getDate()).padStart(2, '0')}
-              </div>
-              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                {todayDateObj.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
-              </div>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {scheduleEvents.map((ev) => (
-                <div key={ev.title} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.76rem' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: ev.dot, marginTop: '5px', flexShrink: 0 }} />
-                  <div>
-                    <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{ev.time}</div>
-                    <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>{ev.title}</div>
-                  </div>
+          <div className="gbs-blueprint-card-body">
+            <div style={{ display: 'grid', gridTemplateColumns: '92px 1fr', gap: '12px', alignItems: 'center' }}>
+              <div className="glass-panel-subtle" style={{ padding: '12px 8px', textAlign: 'center', borderColor: 'var(--border-gold)' }}>
+                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                  {todayDateObj.toLocaleDateString(undefined, { weekday: 'short' })}
                 </div>
-              ))}
+                <div style={{ fontSize: '1.9rem', fontWeight: 900, color: 'var(--text-gold)', lineHeight: 1.1 }}>
+                  {String(todayDateObj.getDate()).padStart(2, '0')}
+                </div>
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  {todayDateObj.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {scheduleEvents.map((ev) => (
+                  <div key={ev.title} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.76rem' }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: ev.dot, marginTop: '5px', flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{ev.time}</div>
+                      <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>{ev.title}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
 
         {/* Notifications */}
-        <div className="glass-panel" style={{ padding: '18px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-gold)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="gbs-blueprint-card">
+          <div className="gbs-blueprint-card-header">
+            <h3>
               <Bell size={16} /> Notifications ({recentNotifications.length})
             </h3>
             <button
               type="button"
               onClick={() => onOpenDetail({ detailType: 'VIEW_NOTIFICATIONS', moduleKey: 'OVERVIEW', recordId: 'all' })}
-              className="btn-outline-gold"
-              style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+              style={{
+                padding: '4px 10px',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                borderRadius: '6px',
+                background: 'rgba(194, 155, 79, 0.16)',
+                border: '1px solid #C29B4F',
+                color: '#E7CF88',
+                cursor: 'pointer'
+              }}
             >
               View All →
             </button>
           </div>
-          {recentNotifications.length === 0 ? (
-            <div className="glass-panel-subtle" style={{ padding: '18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-              No new alerts right now.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {recentNotifications.slice(0, 4).map((n) => (
-                <div key={n.id} className="glass-panel-subtle" style={{ padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.78rem' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {n.title}
+          <div className="gbs-blueprint-card-body">
+            {recentNotifications.length === 0 ? (
+              <div className="glass-panel-subtle" style={{ padding: '18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                No new alerts right now.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {recentNotifications.slice(0, 4).map((n) => (
+                  <div key={n.id} className="glass-panel-subtle" style={{ padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.78rem' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {n.title}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {n.message}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {n.message}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenDetail({ detailType: 'VIEW_DETAILS', moduleKey: 'NOTIFICATIONS', recordId: n.id, title: n.title, recordData: n })}
+                      className="btn-outline-gold"
+                      style={{ padding: '3px 8px', fontSize: '0.7rem', flexShrink: 0 }}
+                    >
+                      Open
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onOpenDetail({ detailType: 'VIEW_DETAILS', moduleKey: 'NOTIFICATIONS', recordId: n.id, title: n.title, recordData: n })}
-                    className="btn-outline-gold"
-                    style={{ padding: '3px 8px', fontSize: '0.7rem', flexShrink: 0 }}
-                  >
-                    Open
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

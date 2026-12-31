@@ -1120,6 +1120,47 @@ main img:not([data-no-preview="true"]) {
 .gbs-blueprint-workspace {
   flex: 1;
   min-width: 0;
+  padding-bottom: 72px;
+}
+
+.gbs-blueprint-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-gold);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.gbs-blueprint-card-header {
+  background: linear-gradient(90deg, #091830 0%, #0E2346 100%);
+  color: #E7CF88;
+  padding: 11px 16px;
+  border-bottom: 2px solid #C29B4F;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gbs-blueprint-card-header h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #E7CF88 !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gbs-blueprint-card-body {
+  padding: 16px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 @media (max-width: 960px) {

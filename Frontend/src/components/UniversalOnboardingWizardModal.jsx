@@ -625,8 +625,8 @@ export default function UniversalOnboardingWizardModal({ open, onClose, onRegist
               padding: '10px 12px',
               marginBottom: '12px',
               borderRadius: '8px',
-              background: feedback.type === 'error' ? 'rgba(127,29,29,0.5)' : 'rgba(6,78,59,0.5)',
-              borderLeft: `4px solid ${feedback.type === 'error' ? '#ef4444' : '#10b981'}`,
+              background: '#091830',
+              borderLeft: `4px solid ${feedback.type === 'error' ? '#FCA5A5' : '#34D399'}`,
               fontSize: '0.8rem',
               color: '#fff'
             }}

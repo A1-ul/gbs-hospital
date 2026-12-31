@@ -406,8 +406,8 @@ export default function DeveloperAdvancedOpsPanel({ onStatusMsg }) {
                 style={{
                   padding: '8px 12px',
                   borderRadius: '6px',
-                  background: al.severity === 'CRITICAL' ? 'rgba(127,29,29,0.55)' : 'rgba(120,53,15,0.55)',
-                  borderLeft: `4px solid ${al.severity === 'CRITICAL' ? '#ef4444' : '#f59e0b'}`,
+                  background: 'rgba(9, 24, 48, 0.94)',
+                  borderLeft: `4px solid ${al.severity === 'CRITICAL' ? '#FCA5A5' : '#E7CF88'}`,
                   fontSize: '0.74rem',
                   color: '#fff',
                   display: 'flex',

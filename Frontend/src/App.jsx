@@ -2267,15 +2267,15 @@ export default function App() {
           style={{
             position: 'fixed',
             bottom: '54px',
-            right: '16px',
+            right: '14px',
             zIndex: 85,
             display: 'flex',
-            gap: '6px',
-            padding: '6px 8px',
+            gap: '5px',
+            padding: '4px 7px',
             borderRadius: '999px',
-            background: 'rgba(9, 24, 48, 0.92)',
-            border: '1px solid rgba(194, 155, 79, 0.55)',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)'
+            background: '#091830',
+            border: '1px solid #C29B4F',
+            boxShadow: '0 8px 24px rgba(9, 24, 48, 0.5)'
           }}
         >
           {(activeDetail || activeModule !== 'OVERVIEW') && (
