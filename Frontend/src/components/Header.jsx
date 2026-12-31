@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api.service';
 import { connectionManager, CONNECTION_STATES } from '../services/connection.manager';
+import { offlineStore } from '../services/offline.store';
 import { useLocale } from '../context/LocaleContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -66,6 +67,9 @@ export default function Header({
 }) {
   const [time, setTime] = useState(new Date().toLocaleTimeString());
   const [connState, setConnState] = useState(() => connectionManager.getState());
+  const [offlineState, setOfflineState] = useState(() => offlineStore.getSnapshot());
+  const [showOfflineSyncDrawer, setShowOfflineSyncDrawer] = useState(false);
+  const [syncingOfflineNow, setSyncingOfflineNow] = useState(false);
   const [showRoleCounts, setShowRoleCounts] = useState(false);
   const [roleCountsData, setRoleCountsData] = useState(null);
   const [countsError, setCountsError] = useState(null);
@@ -255,11 +259,35 @@ export default function Header({
   // Live Multi-Layer Connection Monitor (Auto-Reconnecting, Zero False Offline Flashes)
   useEffect(() => {
     const unsubscribe = connectionManager.subscribe(setConnState);
+    const unsubOffline = offlineStore.subscribe(setOfflineState);
     connectionManager.start();
     return () => {
       unsubscribe();
+      unsubOffline();
     };
   }, []);
+
+  const handleManualOfflineSync = async () => {
+    setSyncingOfflineNow(true);
+    try {
+      await api.syncOfflineWorkspaceNow();
+    } catch (_e) {
+      // Errors recorded directly inside offlineStore items
+    } finally {
+      setSyncingOfflineNow(false);
+    }
+  };
+
+  const handleDownloadOfflineBackup = () => {
+    const payload = offlineStore.exportOfflineBackupSnapshot();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gbs-offline-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const overallStatus = connState.overallStatus || CONNECTION_STATES.CHECKING;
   const statusDisplay =
@@ -460,6 +488,83 @@ export default function Header({
           <div style={{ borderLeft: '1px solid var(--border-subtle)', paddingLeft: '12px' }}>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>{t('header.currentTime', 'Current Time')}</div>
             <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--cyan-accent)', fontFamily: 'var(--font-mono)' }}>{time}</div>
+          </div>
+
+          <div style={{ position: 'relative', borderLeft: '1px solid var(--border-subtle)', paddingLeft: '12px' }}>
+            <button
+              type="button"
+              onClick={() => setShowOfflineSyncDrawer((p) => !p)}
+              className="btn-outline-gold"
+              style={{
+                padding: '3px 8px',
+                fontSize: '0.7rem',
+                borderRadius: '6px',
+                borderColor: offlineState.pendingCount > 0 ? '#f59e0b' : 'var(--border-gold)',
+                color: offlineState.pendingCount > 0 ? '#fcd34d' : 'var(--gold-300)'
+              }}
+            >
+              {offlineState.isSyncing || syncingOfflineNow
+                ? 'Syncing Cloud...'
+                : offlineState.pendingCount > 0
+                  ? `Offline Queue (${offlineState.pendingCount})`
+                  : `Offline Ready (${offlineState.cachedEndpointsCount})`}
+            </button>
+
+            {showOfflineSyncDrawer && (
+              <div
+                className="glass-panel"
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: '125%',
+                  width: '320px',
+                  zIndex: 1100,
+                  padding: '12px',
+                  boxShadow: '0 12px 32px rgba(0,0,0,0.85)',
+                  border: '1px solid var(--gold-400)'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <strong style={{ fontSize: '0.78rem', color: 'var(--gold-400)' }}>
+                    Offline Continuity &amp; Cloud Backup
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => setShowOfflineSyncDrawer(false)}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '0.72rem' }}
+                  >
+                    Close
+                  </button>
+                </div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '8px', lineHeight: 1.45 }}>
+                  <div>Cached Datasets Ready Offline: <strong style={{ color: '#fff' }}>{offlineState.cachedEndpointsCount}</strong></div>
+                  <div>Pending Records to Cloud: <strong style={{ color: offlineState.pendingCount > 0 ? '#fbbf24' : '#6ee7b7' }}>{offlineState.pendingCount}</strong></div>
+                  <div>Lifetime Records Synced: <strong style={{ color: '#6ee7b7' }}>{offlineState.totalSyncedLifetime || 0}</strong></div>
+                  {offlineState.lastSyncAt && (
+                    <div>Last Cloud Sync: <strong style={{ color: '#fff' }}>{new Date(offlineState.lastSyncAt).toLocaleTimeString()}</strong></div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    disabled={syncingOfflineNow || offlineState.isSyncing}
+                    onClick={handleManualOfflineSync}
+                    className="btn-gold"
+                    style={{ fontSize: '0.7rem', padding: '4px 9px' }}
+                  >
+                    {syncingOfflineNow || offlineState.isSyncing ? 'Syncing...' : 'Sync Offline Data Now'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadOfflineBackup}
+                    className="btn-outline-gold"
+                    style={{ fontSize: '0.7rem', padding: '4px 9px' }}
+                  >
+                    Export Backup JSON
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

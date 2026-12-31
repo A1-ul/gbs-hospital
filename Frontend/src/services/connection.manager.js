@@ -94,6 +94,9 @@ export function createConnectionManager(options = {}) {
   const recoveryTimeoutMs = Number(options.recoveryTimeoutMs) > 0 ? Number(options.recoveryTimeoutMs) : RECOVERY_PROBE_TIMEOUT_MS;
   const offlineThreshold = Number(options.offlineThreshold) >= 1 ? Number(options.offlineThreshold) : OFFLINE_CONFIRMATION_THRESHOLD;
   const attachBrowserEvents = options.attachBrowserEvents !== false && typeof window !== 'undefined';
+  const onOnlineRecovered = typeof options.onOnlineRecovered === 'function' ? options.onOnlineRecovered : null;
+  const recoveryCallbacks = new Set();
+  if (onOnlineRecovered) recoveryCallbacks.add(onOnlineRecovered);
 
   const listeners = new Set();
   const latencySamples = [];
@@ -298,6 +301,8 @@ export function createConnectionManager(options = {}) {
         }
 
         const isFullyOnline = overallStatus === CONNECTION_STATES.ONLINE;
+        const wasOfflineOrDegraded =
+          state.overallStatus !== CONNECTION_STATES.ONLINE || state.consecutiveFailures > 0;
         const nextDelay = isFullyOnline ? normalIntervalMs : getBackoffDelay(1);
 
         state = {
@@ -330,6 +335,15 @@ export function createConnectionManager(options = {}) {
         };
 
         emit();
+        if (isFullyOnline && wasOfflineOrDegraded) {
+          recoveryCallbacks.forEach((cb) => {
+            try {
+              cb(getSnapshot());
+            } catch (_cbErr) {
+              // Isolate recovery callback errors
+            }
+          });
+        }
         scheduleNextPoll(nextDelay);
         return getSnapshot();
       }
@@ -606,12 +620,19 @@ export function createConnectionManager(options = {}) {
     };
   }
 
+  function onRecovery(callback) {
+    if (typeof callback !== 'function') return () => {};
+    recoveryCallbacks.add(callback);
+    return () => recoveryCallbacks.delete(callback);
+  }
+
   return {
     start,
     stop,
     checkNow,
     getState: getSnapshot,
     subscribe,
+    onRecovery,
     recordApiResult,
   };
 }

@@ -139,13 +139,29 @@ function corsMiddleware(){
 
 
         allowedHeaders:[
-
             "Content-Type",
-
             "Authorization",
+            "Accept-Language",
+            "X-Request-ID",
+            "X-Idempotency-Key",
+            "Idempotency-Key",
+            "X-GBS-Health-Probe",
+            "X-GBS-Country",
+            "X-Tenant-Id",
+            "X-Hospital-Id",
+            "X-Emergency-Override",
+            "X-Emergency-Reason",
+            "X-Device-Fingerprint",
+            "X-Developer-MFA-Code"
+        ],
 
-            "X-Request-ID"
-
+        exposedHeaders:[
+            "X-Request-ID",
+            "X-Idempotency-Replayed",
+            "X-Demo-Mode",
+            "X-Demo-Entries-Used",
+            "X-Demo-Entries-Limit",
+            "X-Demo-Entries-Remaining"
         ]
 
 

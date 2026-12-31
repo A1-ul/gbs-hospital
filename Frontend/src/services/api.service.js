@@ -4,6 +4,7 @@
  */
 
 import { connectionManager } from './connection.manager.js';
+import { offlineStore, isOfflineCacheEligible, isOfflineMutationEligible } from './offline.store.js';
 
 const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL) || '/api/v1';
 const DEFAULT_REQUEST_TIMEOUT_MS = 25000;
@@ -179,6 +180,53 @@ async function coreRequest(endpoint, options = {}) {
     if (fingerprint) pendingSubmissionLocks.delete(fingerprint);
     const elapsedMs = Math.max(0, Math.round(getNowMs() - startedAt));
     const isTimeout = timedOut || networkErr?.name === 'AbortError';
+    const isOfflineConnectivity = true;
+
+    // 1. Offline Read-Through Fallback: serve scoped last-verified snapshot when offline
+    if (isOfflineConnectivity && method === 'GET' && !options.skipOfflineCache && isOfflineCacheEligible(method, endpoint)) {
+      const cached = offlineStore.getCachedRead(endpoint);
+      if (cached) {
+        return {
+          raw: { success: true, offlineCached: true, savedAt: cached.savedAt, data: cached.data },
+          data: cached.data,
+        };
+      }
+    }
+
+    // 2. Offline Write Outbox: save non-payment operational records locally to sync once back online
+    if (isOfflineConnectivity && !options._replayingOffline && isOfflineMutationEligible(method, endpoint, options)) {
+      const queuedItem = offlineStore.queueMutation({
+        method,
+        endpoint,
+        body: options.body,
+        idempotencyKey,
+      });
+      if (queuedItem) {
+        if (typeof window !== 'undefined' && typeof window.gbsBrainNotify === 'function' && !options.silentError) {
+          window.gbsBrainNotify({
+            type: 'info',
+            method,
+            endpoint,
+            status: 202,
+            code: 'SAVED_OFFLINE_PENDING_SYNC',
+            title: 'Saved Offline (Auto-Backup Pending)',
+            message: 'Your record is safely saved on this device and will automatically sync to the cloud server once online.',
+            role: activeRole,
+          });
+        }
+        return {
+          raw: {
+            success: true,
+            offlineQueued: true,
+            offlineId: queuedItem.id,
+            idempotencyKey: queuedItem.idempotencyKey,
+            data: { offlineQueued: true, offlineId: queuedItem.id, createdAt: queuedItem.createdAt },
+          },
+          data: { offlineQueued: true, offlineId: queuedItem.id, createdAt: queuedItem.createdAt },
+        };
+      }
+    }
+
     const err = new Error(
       isTimeout
         ? `The hospital server took longer than ${Math.round(timeoutMs / 1000)}s to respond. Please retry in a moment.`
@@ -326,6 +374,12 @@ async function coreRequest(endpoint, options = {}) {
   }
 
   const resolved = (data && typeof data === 'object' && data.data !== undefined && data.data !== null) ? data.data : data;
+
+  // Save verified live GET payload into scoped offline workspace cache
+  if (method === 'GET' && response.ok && isOfflineCacheEligible(method, endpoint)) {
+    offlineStore.saveCachedRead(endpoint, resolved);
+  }
+
   if (typeof window !== 'undefined' && typeof window.gbsBrainNotify === 'function' && method !== 'GET') {
     const serverMsg =
       (data && data.message) ||
@@ -364,12 +418,71 @@ async function requestEnvelope(endpoint, options = {}) {
   return { success: true, data };
 }
 
+export async function syncPendingOfflineData() {
+  if (typeof window !== 'undefined' && !window.localStorage.getItem('gbs_token')) {
+    return { syncedCount: 0, failedCount: 0, skipped: 'AUTH_REQUIRED' };
+  }
+
+  const summary = await offlineStore.syncOutbox({
+    replayRequest: (item) =>
+      coreRequest(item.endpoint, {
+        method: item.method,
+        body: item.body !== undefined ? JSON.stringify(item.body) : undefined,
+        idempotencyKey: item.idempotencyKey,
+        _replayingOffline: true,
+        disableOfflineQueue: true,
+        silentError: true,
+      }),
+    onCheckpoint: (stats) =>
+      coreRequest('/health/offline-sync/checkpoint', {
+        method: 'POST',
+        body: JSON.stringify({
+          syncedCount: stats.syncedCount,
+          failedCount: stats.failedCount,
+          endpoints: stats.endpoints,
+        }),
+        disableOfflineQueue: true,
+        silentError: true,
+      }),
+  });
+
+  if (summary.syncedCount > 0 && typeof window !== 'undefined' && typeof window.gbsBrainNotify === 'function') {
+    window.gbsBrainNotify({
+      type: 'success',
+      method: 'POST',
+      endpoint: '/health/offline-sync/checkpoint',
+      status: 200,
+      code: 'OFFLINE_SYNC_COMPLETE',
+      title: 'Offline Data Synced to Cloud',
+      message: `${summary.syncedCount} offline record(s) backed up automatically to PostgreSQL.`,
+    });
+  }
+
+  return summary;
+}
+
+if (typeof connectionManager?.onRecovery === 'function') {
+  connectionManager.onRecovery(() => {
+    syncPendingOfflineData().catch(() => {});
+  });
+}
+
 export const api = {
   // Health, Connection Diagnostics & Real-Time Global Overview Telemetry
   checkHealth: (timeoutMs = HEALTH_REQUEST_TIMEOUT_MS) =>
     request('/health', { timeoutMs, silentError: true }),
   getConnectionDiagnostics: () =>
     request('/health/connection-diagnostics', { silentError: true }),
+  getOfflineSyncStatus: () =>
+    request('/health/offline-sync/status', { silentError: true }),
+  recordOfflineSyncCheckpoint: (payload = {}) =>
+    request('/health/offline-sync/checkpoint', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      silentError: true,
+      disableOfflineQueue: true,
+    }),
+  syncOfflineWorkspaceNow: () => syncPendingOfflineData(),
   getGlobalOverviewStats: () => request('/health/overview-stats'),
   getEnvironmentInfo: () => request('/health/environment-info'),
   getFacilityBranding: () => request('/health/facility-branding'),
@@ -391,7 +504,13 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   me: () => request('/auth/me', { silentError: true }),
-  logout: () => request('/auth/logout', { method: 'POST', silentError: true }),
+  logout: async () => {
+    try {
+      return await request('/auth/logout', { method: 'POST', silentError: true, disableOfflineQueue: true });
+    } finally {
+      offlineStore.clearScopedCache();
+    }
+  },
   getSessions: () => request('/auth/sessions'),
   revokeSession: (sessionId) =>
     request(`/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }),

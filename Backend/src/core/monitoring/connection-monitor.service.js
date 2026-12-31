@@ -23,6 +23,7 @@ const logger = require("../utils/logger");
 
 const STATE_KEY = "__GBS_HOSPITAL_CONNECTION_MONITOR__";
 const MAX_RECENT_ERRORS = 25;
+const MAX_OFFLINE_SYNC_HISTORY = 25;
 
 if (!global[STATE_KEY]) {
     global[STATE_KEY] = {
@@ -39,6 +40,10 @@ if (!global[STATE_KEY]) {
         consecutiveFailures: 0,
         totalChecks: 0,
         totalRecoveries: 0,
+        totalOfflineSyncBatches: 0,
+        totalOfflineRecordsSynced: 0,
+        lastOfflineSyncAt: null,
+        offlineSyncHistory: [],
         recentConnectionErrors: []
     };
 }
@@ -75,6 +80,44 @@ function recordConnectionError(component, error, codeOverride = null) {
     monitorState.recentConnectionErrors.unshift(entry);
     if (monitorState.recentConnectionErrors.length > MAX_RECENT_ERRORS) {
         monitorState.recentConnectionErrors.length = MAX_RECENT_ERRORS;
+    }
+
+    return entry;
+}
+
+function recordOfflineSyncCheckpoint({
+    actorId = null,
+    actorRole = "UNKNOWN",
+    hospitalId = null,
+    syncedCount = 0,
+    failedCount = 0,
+    deviceFingerprint = null,
+    endpoints = []
+} = {}) {
+    const safeSynced = Math.max(0, Math.floor(Number(syncedCount) || 0));
+    const safeFailed = Math.max(0, Math.floor(Number(failedCount) || 0));
+    const entry = {
+        timestamp: new Date().toISOString(),
+        actorId,
+        actorRole,
+        hospitalId,
+        syncedCount: safeSynced,
+        failedCount: safeFailed,
+        deviceFingerprint: deviceFingerprint ? sanitizeErrorReason(deviceFingerprint).slice(0, 64) : null,
+        endpoints: Array.isArray(endpoints)
+            ? endpoints.slice(0, 20).map((ep) => sanitizeErrorReason(ep).slice(0, 120))
+            : []
+    };
+
+    monitorState.totalOfflineSyncBatches = (monitorState.totalOfflineSyncBatches || 0) + 1;
+    monitorState.totalOfflineRecordsSynced = (monitorState.totalOfflineRecordsSynced || 0) + safeSynced;
+    monitorState.lastOfflineSyncAt = entry.timestamp;
+    if (!Array.isArray(monitorState.offlineSyncHistory)) {
+        monitorState.offlineSyncHistory = [];
+    }
+    monitorState.offlineSyncHistory.unshift(entry);
+    if (monitorState.offlineSyncHistory.length > MAX_OFFLINE_SYNC_HISTORY) {
+        monitorState.offlineSyncHistory.length = MAX_OFFLINE_SYNC_HISTORY;
     }
 
     return entry;
@@ -270,7 +313,13 @@ async function evaluateConnectionHealth({ timeoutMs = 5000 } = {}) {
             totalChecks: monitorState.totalChecks,
             totalRecoveries: monitorState.totalRecoveries,
             serverUptimeSeconds: Math.floor(process.uptime()),
-            recentConnectionErrors: [...monitorState.recentConnectionErrors]
+            recentConnectionErrors: [...monitorState.recentConnectionErrors],
+            offlineSync: {
+                totalBatches: monitorState.totalOfflineSyncBatches || 0,
+                totalRecordsSynced: monitorState.totalOfflineRecordsSynced || 0,
+                lastSyncAt: monitorState.lastOfflineSyncAt || null,
+                recentBatches: [...(monitorState.offlineSyncHistory || [])].slice(0, 10)
+            }
         }
     };
 }
@@ -279,7 +328,8 @@ function getMonitorSnapshot() {
     return {
         ...monitorState,
         serverUptimeSeconds: Math.floor(process.uptime()),
-        recentConnectionErrors: [...monitorState.recentConnectionErrors]
+        recentConnectionErrors: [...monitorState.recentConnectionErrors],
+        offlineSyncHistory: [...(monitorState.offlineSyncHistory || [])]
     };
 }
 
@@ -288,6 +338,7 @@ module.exports = {
     probeCentralEngine,
     probeDatabase,
     recordConnectionError,
+    recordOfflineSyncCheckpoint,
     sanitizeErrorReason,
     computeOverallStatus,
     getMonitorSnapshot

@@ -759,3 +759,21 @@ test('32. Folder 6 Professional Multi-Gateway Payment Engine: Method Toggles, Cl
   const docPath = path.resolve(SRC_DIR, '..', '..', 'documentation', 'PAYMENT_ENGINE_INTEGRATION_REPORT.md');
   assert.ok(fs.existsSync(docPath), 'documentation/PAYMENT_ENGINE_INTEGRATION_REPORT.md must exist');
 });
+
+test('33. Folder 7 Offline Diagnose Central Engine: Scoped Offline Cache, Cloud Auto-Sync Outbox, Header Controls & Diagnostics', () => {
+  const storePath = path.join(SRC_DIR, 'services', 'offline.store.js');
+  assert.ok(fs.existsSync(storePath), 'Frontend/src/services/offline.store.js must exist');
+  const storeSrc = fs.readFileSync(storePath, 'utf8');
+  const apiSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'api.service.js'), 'utf8');
+  const cmSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'connection.manager.js'), 'utf8');
+  const headerSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'Header.jsx'), 'utf8');
+  const devSrc = fs.readFileSync(path.join(SRC_DIR, 'modules', 'developer', 'DeveloperAdvancedOpsPanel.jsx'), 'utf8');
+  const healthRoutes = fs.readFileSync(path.resolve(SRC_DIR, '..', '..', 'Backend', 'src', 'routes', 'health.routes.js'), 'utf8');
+
+  assert.ok(storeSrc.includes('saveCachedRead') && storeSrc.includes('queueMutation') && storeSrc.includes('syncOutbox'), 'offline.store.js must provide cache, queue, and sync');
+  assert.ok(apiSrc.includes('syncPendingOfflineData') && apiSrc.includes('recordOfflineSyncCheckpoint'), 'api.service.js must wire offline replay & cloud sync checkpoint');
+  assert.ok(cmSrc.includes('onRecovery'), 'connection.manager.js must support onRecovery auto-sync callbacks');
+  assert.ok(headerSrc.includes('Sync Offline Data Now') && headerSrc.includes('Export Backup JSON'), 'Header.jsx must expose offline sync and backup export controls');
+  assert.ok(devSrc.includes('Offline-to-Cloud Sync'), 'DeveloperAdvancedOpsPanel.jsx must display Card #9 Offline-to-Cloud Sync telemetry');
+  assert.ok(healthRoutes.includes('/offline-sync/status') && healthRoutes.includes('/offline-sync/checkpoint'), 'health.routes.js must expose offline-sync status and checkpoint endpoints');
+});

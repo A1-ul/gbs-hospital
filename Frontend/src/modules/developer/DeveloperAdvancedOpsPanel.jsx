@@ -662,6 +662,15 @@ export default function DeveloperAdvancedOpsPanel({ onStatusMsg }) {
                   </div>
                   <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)' }}>Sanitized telemetry only</div>
                 </div>
+                <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(6,12,24,0.8)', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>9. Offline-to-Cloud Sync</div>
+                  <div style={{ fontSize: '1rem', fontWeight: 800, color: '#38bdf8' }}>
+                    {connDiag?.telemetry?.offlineSync?.totalRecordsSynced ?? 0} Synced
+                  </div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)' }}>
+                    Batches: {connDiag?.telemetry?.offlineSync?.totalBatches ?? 0} • Recoveries: {connDiag?.telemetry?.totalRecoveries ?? 0}
+                  </div>
+                </div>
               </div>
 
               {mergedErrors.length > 0 && (
