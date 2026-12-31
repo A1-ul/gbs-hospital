@@ -145,7 +145,11 @@ export function BlueprintDashboardShell({
   };
 
   const roleGuide = ROLE_DIRECTION_GUIDES[currentRole] || ROLE_DIRECTION_GUIDES.ADMINISTRATOR;
-  const logoSrc = facilityBranding?.logoUrl || '/gbs-official-logo.png';
+  const rawLogoUrl = facilityBranding?.logoUrl;
+  const logoSrc =
+    rawLogoUrl && !rawLogoUrl.includes('photo-1587351021759')
+      ? rawLogoUrl
+      : '/gbs-official-logo.png';
   const systemTitle = facilityBranding?.hospitalName || facilityBranding?.mainSystemName || 'GBS HOSPITAL MANAGEMENT SYSTEM';
   const motto = facilityBranding?.motto || 'Build • Manage • Innovate';
   const isOnline = connState?.status === CONNECTION_STATES.ONLINE;

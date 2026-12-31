@@ -1554,27 +1554,27 @@ export default function App() {
 
                   <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
                     <div>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--gold-300)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                      <span className="gbs-hero-meta" style={{ fontSize: '0.8rem', fontWeight: 700, color: '#E7CF88', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                         {t('overview.welcome', 'Welcome to')} {facilityBranding?.hospitalName || 'GBS Hospital'} • {activeCountry.flag} {activeCountry.name} ({activeCountry.currencyCode}) • {activeLanguage.nativeName}
                       </span>
-                      <h2 className="header-3d" style={{ fontSize: '2rem', marginTop: '4px' }}>
+                      <h2 className="header-3d" style={{ fontSize: '2rem', marginTop: '4px', color: '#E7CF88' }}>
                         {t('overview.heroTitle', 'Hospital Daily Workspace & Care Hub')}
                       </h2>
-                      <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', maxWidth: '680px' }}>
+                      <p className="gbs-hero-meta" style={{ fontSize: '0.9rem', color: '#F7F5EF', maxWidth: '680px' }}>
                         {t('overview.heroSubtitle', 'Everything your hospital team needs in one simple place — live patient numbers, bed status, medicine stock, lab results, and billing.')}
                       </p>
                     </div>
 
                     {/* Safety Status & Refresh */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                      <button onClick={loadGlobalOverview} className="btn-outline-gold" style={{ padding: '8px 14px', fontSize: '0.82rem' }}>
+                      <button onClick={loadGlobalOverview} className="btn-outline-gold" style={{ padding: '8px 14px', fontSize: '0.82rem', background: 'rgba(9, 24, 48, 0.85)', color: '#F7F5EF' }}>
                         <RefreshCw size={14} /> {t('overview.refreshNumbers', 'Refresh Numbers')}
                       </button>
-                      <div style={{ background: 'rgba(0,0,0,0.65)', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-gold)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <Shield style={{ color: 'var(--status-online)', width: '22px', height: '22px' }} />
+                      <div style={{ background: 'rgba(9, 24, 48, 0.88)', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-gold)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <Shield style={{ color: '#34D399', width: '22px', height: '22px' }} />
                         <div>
-                          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--status-online)' }}>{t('overview.safetyAlwaysOn', 'Patient Safety Always On')}</div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>{t('overview.emergency247', 'Emergency care stays open 24/7')} • {activeCountry.emergencyNumber}</div>
+                          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#34D399' }}>{t('overview.safetyAlwaysOn', 'Patient Safety Always On')}</div>
+                          <div className="gbs-hero-meta" style={{ fontSize: '0.72rem', color: '#D8D2C5' }}>{t('overview.emergency247', 'Emergency care stays open 24/7')} • {activeCountry.emergencyNumber}</div>
                         </div>
                       </div>
                     </div>
@@ -1592,7 +1592,7 @@ export default function App() {
                       <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('overview.visitsToday', 'Patient Visits Today')}</span>
                       <Activity size={18} style={{ color: 'var(--gold-400)' }} />
                     </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff', marginTop: '6px' }}>
+                    <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>
                       {(globalStats.opdToday ?? 0).toLocaleString()}
                     </div>
                     <div style={{ fontSize: '0.76rem', color: 'var(--status-online)', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
@@ -1610,7 +1610,7 @@ export default function App() {
                       <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('overview.admittedPatients', 'Admitted Patients')}</span>
                       <Bed size={18} style={{ color: 'var(--status-info)' }} />
                     </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff', marginTop: '6px' }}>
+                    <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>
                       {(globalStats.admissions ?? 0).toLocaleString()}
                     </div>
                     <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
@@ -1628,7 +1628,7 @@ export default function App() {
                       <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('overview.scheduledSurgeries', 'Scheduled Surgeries')}</span>
                       <Stethoscope size={18} style={{ color: 'var(--status-warning)' }} />
                     </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff', marginTop: '6px' }}>
+                    <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>
                       {(globalStats.surgeries ?? 0).toLocaleString()}
                     </div>
                     <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
@@ -1646,7 +1646,7 @@ export default function App() {
                       <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('overview.patientsSentHome', 'Patients Sent Home')}</span>
                       <CheckCircle size={18} style={{ color: 'var(--status-online)' }} />
                     </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff', marginTop: '6px' }}>
+                    <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>
                       {(globalStats.discharges ?? 0).toLocaleString()}
                     </div>
                     <div style={{ fontSize: '0.76rem', color: 'var(--status-online)', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
@@ -1682,15 +1682,15 @@ export default function App() {
                       </button>
                     </div>
                     {recentNotifications.length === 0 ? (
-                      <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem', background: 'rgba(0,0,0,0.3)', borderRadius: '8px' }}>
+                      <div className="glass-panel-subtle" style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
                         No new alerts right now.
                       </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         {recentNotifications.slice(0, 4).map((n) => (
-                          <div key={n.id} style={{ padding: '8px 12px', background: 'rgba(0,0,0,0.4)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
+                          <div key={n.id} className="glass-panel-subtle" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
                             <div>
-                              <div style={{ fontWeight: 700, color: '#fff' }}>{n.title}</div>
+                              <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{n.title}</div>
                               <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{n.message}</div>
                             </div>
                             <button
@@ -1720,15 +1720,15 @@ export default function App() {
                       </button>
                     </div>
                     {recentAuditLogs.length === 0 ? (
-                      <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem', background: 'rgba(0,0,0,0.3)', borderRadius: '8px' }}>
+                      <div className="glass-panel-subtle" style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
                         No recent activity recorded yet.
                       </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         {recentAuditLogs.slice(0, 4).map((log) => (
-                          <div key={log.id} style={{ padding: '8px 12px', background: 'rgba(0,0,0,0.4)', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
+                          <div key={log.id} className="glass-panel-subtle" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
                             <div>
-                              <div style={{ fontWeight: 700, color: 'var(--gold-300)', fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>{log.action}</div>
+                              <div style={{ fontWeight: 700, color: 'var(--text-gold)', fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>{log.action}</div>
                               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{log.description}</div>
                             </div>
                             <button
@@ -1748,7 +1748,7 @@ export default function App() {
                 {/* Master Blueprint Real-Life Specialist & Staff Portals (Developer Hidden Unless Authenticated as Developer) */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
-                    <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff', margin: 0 }}>
+                    <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                       {t('overview.staffPortalsHeading', 'Hospital Staff & Specialist Portals')} ({ROLES.filter(r => r.id !== 'DEVELOPER' || isDeveloperAuthenticated).length} Authorized Roles)
                     </h3>
                     <span style={{ fontSize: '0.75rem', color: 'var(--gold-400)' }}>
@@ -1819,7 +1819,7 @@ export default function App() {
                             <img
                               src={r.img}
                               alt={r.name}
-                              style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top' }}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%' }}
                               onError={(e) => { e.target.src = '/assets/images/portrait_doctor.jpg'; }}
                             />
                             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(6,12,24,0.95) 8%, rgba(6,12,24,0.15) 75%)' }} />
@@ -1859,7 +1859,7 @@ export default function App() {
                 {/* Master Blueprint Enterprise Modules Grid (Every Card with Real-Life Hospital Department Photography; Developer NOC Hidden from Non-Developers) */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-                    <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff', margin: 0 }}>
+                    <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                       {t('overview.departmentsHeading', 'Hospital Departments & Services')}
                     </h3>
                     <span style={{ fontSize: '0.78rem', color: 'var(--gold-400)' }}>
@@ -1895,32 +1895,32 @@ export default function App() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
                     {[
-                      { mod: 'PATIENTS', cat: 'CLINICAL', title: '1. Patients & Medical Folders', desc: 'Register new patients, search existing patient records, and track paper folders.', img: '/assets/images/patient_registration_archive_real.jpg', icon: Users, color: 'var(--gold-400)', border: 'var(--border-gold)' },
-                      { mod: 'CLINICAL', cat: 'CLINICAL', title: '2. Doctor & Nurse Care', desc: 'Check in walk-in patients, record vital signs, and write doctor visit notes.', img: '/assets/images/doctor_consultation_real.jpg', icon: Activity, color: 'var(--status-info)', border: 'var(--border-gold)' },
-                      { mod: 'PHARMACY', cat: 'CLINICAL', title: '3. Pharmacy & Medicine Stock', desc: 'Give out prescribed medicines safely, watch stock levels, and track expiry dates.', img: '/assets/images/pharmacy_dispensary_real.jpg', icon: Pill, color: 'var(--status-warning)', border: 'var(--border-gold)' },
-                      { mod: 'LABORATORY', cat: 'ACUTE_DIAGNOSTICS', title: '4. Lab Tests & Results', desc: 'Order blood and lab tests, scan sample barcodes, and share test results.', img: '/assets/images/laboratory_pathology_real.jpg', icon: FlaskConical, color: 'var(--gold-400)', border: 'var(--border-gold)' },
-                      { mod: 'WARDS', cat: 'CLINICAL', title: '5. Wards & Free Hospital Beds', desc: 'Check open beds, admit patients into rooms, move beds, and track nursing notes.', img: '/assets/images/inpatient_ward_bed_real.jpg', icon: Bed, color: 'var(--status-online)', border: 'var(--border-gold)' },
-                      { mod: 'SURGERY', cat: 'CLINICAL', title: '6. Surgery & Operating Rooms', desc: 'Schedule operations, fill out surgical safety checks, and track recovery.', img: '/assets/images/operating_theatre_real.jpg', icon: Stethoscope, color: 'var(--gold-400)', border: 'var(--border-gold)' },
-                      { mod: 'BILLING', cat: 'OPERATIONS', title: '7. Billing & Payment Methods', desc: 'Create patient bills, collect Cash, Card, Mobile Money & Bank Transfer receipts.', img: '/assets/images/nhia_claims_center_real.jpg', icon: CreditCard, color: 'var(--status-info)', border: 'var(--border-gold)' },
-                      { mod: 'RADIOLOGY', cat: 'ACUTE_DIAGNOSTICS', title: '8. X-Rays, Scans & Radiology', desc: 'Order MRI, CT, and X-ray scans, index DICOM studies, and sign reports.', img: '/assets/images/radiology_pacs_mri_real.jpg', icon: Radio, color: 'var(--gold-300)', border: 'var(--border-gold)' },
-                      { mod: 'DEVELOPER_NOC', cat: 'TECHNOLOGY', title: '9. System Control Center', desc: 'Monitor system health, manage facility accounts, permissions, error logs, and backups.', img: '/assets/images/developer_control_center_real.jpg', icon: Shield, color: '#fca5a5', border: '#ef4444' },
-                      { mod: 'EMERGENCY', cat: 'ACUTE_DIAGNOSTICS', title: '10. Emergency & Ambulances', desc: 'Send ambulances quickly, assign emergency bays by urgency, and log urgent care.', img: '/assets/images/emergency_ambulance_fleet_real.jpg', icon: AlertTriangle, color: '#fca5a5', border: '#ef4444' },
-                      { mod: 'BLOOD_BANK', cat: 'ACUTE_DIAGNOSTICS', title: '11. Blood Bank & Donors', desc: 'Track blood donors, manage cold blood bags, and match safe transfusions.', img: '/assets/images/blood_bank_transfusion_real.jpg', icon: FlaskConical, color: '#fca5a5', border: '#ef4444' },
-                      { mod: 'MORTUARY', cat: 'ACUTE_DIAGNOSTICS', title: '12. Mortuary Services', desc: 'Manage cold storage spaces, post-mortem records, and approved family handovers.', img: '/assets/images/mortuary_cold_storage_real.jpg', icon: HardDrive, color: '#e4e4e7', border: '#a1a1aa' },
-                      { mod: 'BIOMEDICAL', cat: 'ACUTE_DIAGNOSTICS', title: '13. Medical Equipment & Repairs', desc: 'Track hospital machines, schedule repair work orders, and record safety checks.', img: '/assets/images/biomedical_engineering_equipment_real.jpg', icon: Wrench, color: '#fcd34d', border: '#d97706' },
-                      { mod: 'PROCUREMENT', cat: 'OPERATIONS', title: '14. Supplies & Purchasing', desc: 'Order medical supplies, check deliveries on arrival, and match supplier bills.', img: '/assets/images/procurement_supply_chain_real.jpg', icon: Package, color: 'var(--gold-300)', border: 'var(--border-gold)' },
-                      { mod: 'HR', cat: 'OPERATIONS', title: '15. Staff, Shifts & Leave', desc: 'Check staff licenses, build duty schedules, track clock-ins, and review leave.', img: '/assets/images/hr_medical_staff_real.jpg', icon: Users, color: '#7dd3fc', border: 'var(--border-gold)' },
-                      { mod: 'QUALITY', cat: 'OPERATIONS', title: '16. Safety & Quality Checks', desc: 'Report safety incidents, manage infection isolation, and record safety audits.', img: '/assets/images/quality_infection_control_real.jpg', icon: Shield, color: '#fbbf24', border: 'var(--border-gold)' },
-                      { mod: 'NHIA_CLAIMS', cat: 'OPERATIONS', title: '17. NHIS Insurance Claims', desc: 'Check NHIS member cards, vet claims before sending, and track insurance payouts.', img: '/assets/images/nhia_claims_center_real.jpg', icon: CreditCard, color: '#86efac', border: '#22c55e' },
-                      { mod: 'VOICE_AUTH', cat: 'TECHNOLOGY', title: '18. Voice & Fingerprint Lock', desc: 'Use quick voice or fingerprint checks for extra security on sensitive tasks.', img: '/assets/images/voice_biometric_security_real.jpg', icon: Mic, color: 'var(--gold-300)', border: 'var(--border-gold)' },
-                      { mod: 'DENTAL', cat: 'CLINICAL', title: '19. Dental Clinic & Oral Surgery', desc: 'Interactive 32-tooth FDI odontogram, dental treatments, procedures, and oral surgery.', img: '/assets/images/dental_clinic_real.jpg', icon: Stethoscope, color: '#38bdf8', border: 'var(--border-gold)' },
-                      { mod: 'EYE_CLINIC', cat: 'CLINICAL', title: '20. Eye Clinic & Ophthalmology', desc: 'Snellen vision testing (OD/OS), glaucoma IOP alerts, refraction Rx, and eye exams.', img: '/assets/images/ophthalmology_eye_clinic_real.jpg', icon: Eye, color: '#38bdf8', border: 'var(--border-gold)' },
-                      { mod: 'ICU', cat: 'CLINICAL', title: '21. ICU & Live Vitals Monitoring', desc: 'Live critical care telemetry, NEWS2/MAP alerts, ventilator status, and vital trend analysis.', img: '/assets/images/inpatient_ward_bed_real.jpg', icon: Activity, color: '#ef4444', border: '#ef4444' },
-                      { mod: 'AI_SAFETY', cat: 'TECHNOLOGY', title: '22. AI Clinical & Safety Guardrails', desc: 'Mandatory human-approved AI decision support, drug interaction alerts & allergy guardrails.', img: '/assets/images/quality_infection_control_real.jpg', icon: Shield, color: '#10b981', border: '#10b981' },
-                      { mod: 'EXECUTIVE_BI', cat: 'OPERATIONS', title: '23. Executive BI & Admin Governance', desc: 'Hospital Director analytics, revenue KPIs, bed census & live staff account approvals.', img: '/assets/images/hospital_director_boardroom_real.jpg', icon: Building2, color: 'var(--gold-400)', border: 'var(--border-gold)' },
-                      { mod: 'OPERATIONS_HUB', cat: 'OPERATIONS', title: '24. Online Meetings, Docs & Facility', desc: 'Clinical board video meetings, versioned document vault & housekeeping/utilities ops.', img: '/assets/images/hospital_admin_office_real.jpg', icon: FileText, color: '#38bdf8', border: 'var(--border-gold)' },
-                      { mod: 'PATIENT_PORTAL', cat: 'CLINICAL', title: '25. Patient Self-Service Portal', desc: 'Personal patient visits, prescriptions, allergies, lab summaries & billing statements.', img: '/assets/images/hospital_hero_exterior.jpg', icon: User, color: '#10b981', border: '#10b981' },
-                      { mod: 'TELEMEDICINE', cat: 'TECHNOLOGY', title: '26. Video Visits, Telehealth & GIS Maps', desc: 'WebRTC doctor-patient video consultations, hospital geofencing & interactive floor plans.', img: '/assets/images/telemedicine_command_center_real.jpg', icon: Video, color: '#06b6d4', border: '#06b6d4' }
+                      { mod: 'PATIENTS', cat: 'CLINICAL', title: 'Patients & Medical Folders', desc: 'Register new patients, search existing patient records, and track paper folders.', img: '/assets/images/patient_registration_archive_real.jpg', icon: Users, color: 'var(--gold-400)', border: 'var(--border-gold)' },
+                      { mod: 'CLINICAL', cat: 'CLINICAL', title: 'Doctor & Nurse Care', desc: 'Check in walk-in patients, record vital signs, and write doctor visit notes.', img: '/assets/images/doctor_consultation_real.jpg', icon: Activity, color: 'var(--status-info)', border: 'var(--border-gold)' },
+                      { mod: 'PHARMACY', cat: 'CLINICAL', title: 'Pharmacy & Medicine Stock', desc: 'Give out prescribed medicines safely, watch stock levels, and track expiry dates.', img: '/assets/images/pharmacy_dispensary_real.jpg', icon: Pill, color: 'var(--status-warning)', border: 'var(--border-gold)' },
+                      { mod: 'LABORATORY', cat: 'ACUTE_DIAGNOSTICS', title: 'Lab Tests & Results', desc: 'Order blood and lab tests, scan sample barcodes, and share test results.', img: '/assets/images/laboratory_pathology_real.jpg', icon: FlaskConical, color: 'var(--gold-400)', border: 'var(--border-gold)' },
+                      { mod: 'WARDS', cat: 'CLINICAL', title: 'Wards & Free Hospital Beds', desc: 'Check open beds, admit patients into rooms, move beds, and track nursing notes.', img: '/assets/images/inpatient_ward_bed_real.jpg', icon: Bed, color: 'var(--status-online)', border: 'var(--border-gold)' },
+                      { mod: 'SURGERY', cat: 'CLINICAL', title: 'Surgery & Operating Rooms', desc: 'Schedule operations, fill out surgical safety checks, and track recovery.', img: '/assets/images/operating_theatre_real.jpg', icon: Stethoscope, color: 'var(--gold-400)', border: 'var(--border-gold)' },
+                      { mod: 'BILLING', cat: 'OPERATIONS', title: 'Billing & Payment Methods', desc: 'Create patient bills, collect Cash, Card, Mobile Money & Bank Transfer receipts.', img: '/assets/images/nhia_claims_center_real.jpg', icon: CreditCard, color: 'var(--status-info)', border: 'var(--border-gold)' },
+                      { mod: 'RADIOLOGY', cat: 'ACUTE_DIAGNOSTICS', title: 'X-Rays, Scans & Radiology', desc: 'Order MRI, CT, and X-ray scans, index DICOM studies, and sign reports.', img: '/assets/images/radiology_pacs_mri_real.jpg', icon: Radio, color: 'var(--gold-300)', border: 'var(--border-gold)' },
+                      { mod: 'DEVELOPER_NOC', cat: 'TECHNOLOGY', title: 'System Control Center', desc: 'Monitor system health, manage facility accounts, permissions, error logs, and backups.', img: '/assets/images/developer_control_center_real.jpg', icon: Shield, color: '#fca5a5', border: '#ef4444' },
+                      { mod: 'EMERGENCY', cat: 'ACUTE_DIAGNOSTICS', title: 'Emergency & Ambulances', desc: 'Send ambulances quickly, assign emergency bays by urgency, and log urgent care.', img: '/assets/images/emergency_ambulance_fleet_real.jpg', icon: AlertTriangle, color: '#fca5a5', border: '#ef4444' },
+                      { mod: 'BLOOD_BANK', cat: 'ACUTE_DIAGNOSTICS', title: 'Blood Bank & Donors', desc: 'Track blood donors, manage cold blood bags, and match safe transfusions.', img: '/assets/images/blood_bank_transfusion_real.jpg', icon: FlaskConical, color: '#fca5a5', border: '#ef4444' },
+                      { mod: 'MORTUARY', cat: 'ACUTE_DIAGNOSTICS', title: 'Mortuary Services', desc: 'Manage cold storage spaces, post-mortem records, and approved family handovers.', img: '/assets/images/mortuary_cold_storage_real.jpg', icon: HardDrive, color: '#e4e4e7', border: '#a1a1aa' },
+                      { mod: 'BIOMEDICAL', cat: 'ACUTE_DIAGNOSTICS', title: 'Medical Equipment & Repairs', desc: 'Track hospital machines, schedule repair work orders, and record safety checks.', img: '/assets/images/biomedical_engineering_equipment_real.jpg', icon: Wrench, color: '#fcd34d', border: '#d97706' },
+                      { mod: 'PROCUREMENT', cat: 'OPERATIONS', title: 'Supplies & Purchasing', desc: 'Order medical supplies, check deliveries on arrival, and match supplier bills.', img: '/assets/images/procurement_supply_chain_real.jpg', icon: Package, color: 'var(--gold-300)', border: 'var(--border-gold)' },
+                      { mod: 'HR', cat: 'OPERATIONS', title: 'Staff, Shifts & Leave', desc: 'Check staff licenses, build duty schedules, track clock-ins, and review leave.', img: '/assets/images/hr_medical_staff_real.jpg', icon: Users, color: '#7dd3fc', border: 'var(--border-gold)' },
+                      { mod: 'QUALITY', cat: 'OPERATIONS', title: 'Safety & Quality Checks', desc: 'Report safety incidents, manage infection isolation, and record safety audits.', img: '/assets/images/quality_infection_control_real.jpg', icon: Shield, color: '#fbbf24', border: 'var(--border-gold)' },
+                      { mod: 'NHIA_CLAIMS', cat: 'OPERATIONS', title: 'NHIS Insurance Claims', desc: 'Check NHIS member cards, vet claims before sending, and track insurance payouts.', img: '/assets/images/nhia_claims_center_real.jpg', icon: CreditCard, color: '#86efac', border: '#22c55e' },
+                      { mod: 'VOICE_AUTH', cat: 'TECHNOLOGY', title: 'Voice & Fingerprint Lock', desc: 'Use quick voice or fingerprint checks for extra security on sensitive tasks.', img: '/assets/images/voice_biometric_security_real.jpg', icon: Mic, color: 'var(--gold-300)', border: 'var(--border-gold)' },
+                      { mod: 'DENTAL', cat: 'CLINICAL', title: 'Dental Clinic & Oral Surgery', desc: 'Interactive 32-tooth FDI odontogram, dental treatments, procedures, and oral surgery.', img: '/assets/images/dental_clinic_real.jpg', icon: Stethoscope, color: '#38bdf8', border: 'var(--border-gold)' },
+                      { mod: 'EYE_CLINIC', cat: 'CLINICAL', title: 'Eye Clinic & Ophthalmology', desc: 'Snellen vision testing (OD/OS), glaucoma IOP alerts, refraction Rx, and eye exams.', img: '/assets/images/ophthalmology_eye_clinic_real.jpg', icon: Eye, color: '#38bdf8', border: 'var(--border-gold)' },
+                      { mod: 'ICU', cat: 'CLINICAL', title: 'ICU & Live Vitals Monitoring', desc: 'Live critical care telemetry, NEWS2/MAP alerts, ventilator status, and vital trend analysis.', img: '/assets/images/inpatient_ward_bed_real.jpg', icon: Activity, color: '#ef4444', border: '#ef4444' },
+                      { mod: 'AI_SAFETY', cat: 'TECHNOLOGY', title: 'AI Clinical & Safety Guardrails', desc: 'Mandatory human-approved AI decision support, drug interaction alerts & allergy guardrails.', img: '/assets/images/quality_infection_control_real.jpg', icon: Shield, color: '#10b981', border: '#10b981' },
+                      { mod: 'EXECUTIVE_BI', cat: 'OPERATIONS', title: 'Executive BI & Admin Governance', desc: 'Hospital Director analytics, revenue KPIs, bed census & live staff account approvals.', img: '/assets/images/hospital_director_boardroom_real.jpg', icon: Building2, color: 'var(--gold-400)', border: 'var(--border-gold)' },
+                      { mod: 'OPERATIONS_HUB', cat: 'OPERATIONS', title: 'Online Meetings, Docs & Facility', desc: 'Clinical board video meetings, versioned document vault & housekeeping/utilities ops.', img: '/assets/images/hospital_admin_office_real.jpg', icon: FileText, color: '#38bdf8', border: 'var(--border-gold)' },
+                      { mod: 'PATIENT_PORTAL', cat: 'CLINICAL', title: 'Patient Self-Service Portal', desc: 'Personal patient visits, prescriptions, allergies, lab summaries & billing statements.', img: '/assets/images/hospital_hero_exterior.jpg', icon: User, color: '#10b981', border: '#10b981' },
+                      { mod: 'TELEMEDICINE', cat: 'TECHNOLOGY', title: 'Video Visits, Telehealth & GIS Maps', desc: 'WebRTC doctor-patient video consultations, hospital geofencing & interactive floor plans.', img: '/assets/images/telemedicine_command_center_real.jpg', icon: Video, color: '#06b6d4', border: '#06b6d4' }
                     ]
                       .filter((card) => {
                         if (card.mod === 'DEVELOPER_NOC' && !isDeveloperAuthenticated) return false;
@@ -1929,9 +1929,10 @@ export default function App() {
                       })
                       .map((card, idx) => {
                         const CardIcon = card.icon;
+                        const sequentialTitle = `${idx + 1}. ${card.title}`;
                         return (
                           <div
-                            key={idx}
+                            key={card.mod}
                             onClick={() => setActiveModule(card.mod)}
                             className="glass-panel"
                             style={{
@@ -1944,14 +1945,14 @@ export default function App() {
                             <div style={{ position: 'relative', height: '135px', overflow: 'hidden', background: '#060c18' }}>
                               <img
                                 src={card.img}
-                                alt={card.title}
+                                alt={sequentialTitle}
                                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                 onError={(e) => { e.target.src = '/assets/images/hospital_hero_exterior.jpg'; }}
                               />
                               <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(6,12,24,0.96) 10%, rgba(6,12,24,0.25) 75%)' }} />
                               <div style={{ position: 'absolute', bottom: '10px', left: '14px', right: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <CardIcon size={18} style={{ color: card.color, flexShrink: 0 }} />
-                                <h4 style={{ fontSize: '0.95rem', color: '#fff', margin: 0 }}>{card.title}</h4>
+                                <h4 style={{ fontSize: '0.95rem', color: '#fff', margin: 0 }}>{sequentialTitle}</h4>
                               </div>
                             </div>
                             <div style={{ padding: '14px 16px' }}>
@@ -2108,11 +2109,11 @@ export default function App() {
       />
 
       {/* Footer Banner */}
-      <footer style={{ position: 'relative', zIndex: 4, borderTop: '1px solid var(--border-color)', background: 'rgba(4, 8, 16, 0.95)', backdropFilter: 'blur(8px)', padding: '16px 20px 64px', textAlign: 'center', fontSize: '0.8rem', color: 'var(--gold-light)', letterSpacing: '0.04em' }}>
+      <footer style={{ position: 'relative', zIndex: 4, borderTop: '2px solid #C29B4F', background: '#091830', padding: '16px 20px 68px', textAlign: 'center', fontSize: '0.8rem', color: '#E7CF88', letterSpacing: '0.04em' }}>
         <div style={{ fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>
           ONE SYSTEM - ONE TASK • SIMPLE FRONTEND - POWERFUL BACKEND • AUTOMATE & ELIMINATE MANUAL WORK • BUILD FOR SCALE - FROM DAY 1 • SECURE BY DESIGN
         </div>
-        <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>
+        <div style={{ color: '#D8D2C5', fontSize: '0.72rem' }}>
           © 2026 GBS HOSPITAL SYSTEM (Official Account: gabosei48@gmail.com • Render.com Cloud). All Rights Reserved. Production-Grade Connected Architecture.
         </div>
       </footer>
@@ -2221,7 +2222,7 @@ export default function App() {
           className="no-print"
           style={{
             position: 'fixed',
-            bottom: '16px',
+            bottom: '54px',
             right: '16px',
             zIndex: 85,
             display: 'flex',

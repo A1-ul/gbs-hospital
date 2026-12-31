@@ -144,6 +144,11 @@ export default function MainLoginPage({
     (r) => roleCategory === 'ALL' || r.category === roleCategory
   );
 
+  const rawBrandLogo = facilityBranding?.logoUrl;
+  const officialLogoSrc =
+    rawBrandLogo && !rawBrandLogo.includes('photo-1587351021759')
+      ? rawBrandLogo
+      : '/gbs-official-logo.png';
   const activeHospitalName =
     facilityBranding?.hospitalName || 'GBS Premier Specialist Teaching Hospital';
   const activeHospitalMotto =
@@ -648,7 +653,7 @@ export default function MainLoginPage({
             <div style={{ position: 'relative', zIndex: 2 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '16px' }}>
                 <img
-                  src={facilityBranding?.logoUrl || '/gbs-official-logo.png'}
+                  src={officialLogoSrc}
                   alt="GBS Official Hospital Emblem"
                   onError={(e) => { e.target.src = '/gbs-official-logo.png'; }}
                   style={{
@@ -808,7 +813,7 @@ export default function MainLoginPage({
                 }}
               >
                 <img
-                  src={facilityBranding?.logoUrl || '/gbs-official-logo.png'}
+                  src={officialLogoSrc}
                   alt="GBS Official Hospital Emblem"
                   onError={(e) => { e.target.src = '/gbs-official-logo.png'; }}
                   style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '50%' }}
@@ -904,23 +909,30 @@ export default function MainLoginPage({
                     Quick Role Picker ({selectableRoles.length} Portals)
                   </span>
                   <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                    {ROLE_CATEGORIES.map((cat) => (
+                    {[
+                      { id: 'ALL', short: 'All', icon: '⭐' },
+                      { id: 'EXECUTIVE', short: 'Leadership', icon: '🏛️' },
+                      { id: 'PHYSICIANS', short: 'Doctors', icon: '🩺' },
+                      { id: 'NURSING_DIAGNOSTICS', short: 'Nursing & Lab', icon: '🏥' },
+                      { id: 'OPERATIONS', short: 'Operations', icon: '📋' }
+                    ].map((cat) => (
                       <button
                         key={cat.id}
                         type="button"
                         onClick={() => setRoleCategory(cat.id)}
                         style={{
-                          padding: '2px 7px',
+                          padding: '2px 8px',
                           borderRadius: '10px',
                           fontSize: '0.65rem',
                           fontWeight: roleCategory === cat.id ? 700 : 500,
                           border: roleCategory === cat.id ? '1px solid #C29B4F' : '1px solid rgba(194,155,79,0.25)',
                           background: roleCategory === cat.id ? '#C29B4F' : 'rgba(15, 27, 49, 0.7)',
                           color: roleCategory === cat.id ? '#091830' : '#E7CF88',
-                          cursor: 'pointer'
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap'
                         }}
                       >
-                        {cat.icon} {cat.label.split(' ')[0]}
+                        {cat.icon} {cat.short}
                       </button>
                     ))}
                   </div>
@@ -1151,14 +1163,14 @@ export default function MainLoginPage({
               )}
 
               {!isSignUp && !isForgot && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#D8D2C5', cursor: 'pointer' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', gap: '8px', flexWrap: 'wrap' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#D8D2C5', cursor: 'pointer', whiteSpace: 'nowrap' }}>
                     <input
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => setRememberMe(e.target.checked)}
                     />
-                    <span>Remember Me</span>
+                    <span style={{ whiteSpace: 'nowrap' }}>Remember Me</span>
                   </label>
                   <button
                     type="button"
@@ -1364,7 +1376,7 @@ export default function MainLoginPage({
         style={{
           position: 'relative',
           zIndex: 4,
-          padding: '12px 24px',
+          padding: '12px 24px 62px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',

@@ -438,6 +438,11 @@ header.glass-panel {
   text-shadow: 0 2px 10px rgba(9, 24, 48, 0.8);
 }
 
+[data-theme="light"] main .glass-panel:has(> img[style*="position: absolute"]) p,
+[data-theme="light"] main .glass-panel:has(> img[style*="position: absolute"]) .gbs-hero-meta {
+  color: #F7F5EF !important;
+}
+
 .header-3d-panel {
   background: linear-gradient(180deg, rgba(16, 36, 70, 0.92) 0%, rgba(9, 24, 48, 0.96) 100%);
   border: 1px solid rgba(231, 207, 136, 0.42);
@@ -1092,7 +1097,7 @@ main img:not([data-no-preview="true"]) {
 /* Folder 10 Blueprint Unified Dashboard Shell (Sidebar + Workspace Scroll Together as One) */
 .gbs-blueprint-shell {
   display: flex;
-  align-items: stretch;
+  align-items: flex-start;
   gap: 16px;
   width: 100%;
   max-width: 1600px;

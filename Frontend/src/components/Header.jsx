@@ -210,7 +210,11 @@ export default function Header({
 
   const activeHospitalName = facilityBranding?.hospitalName || 'GBS Premier Specialist Teaching Hospital';
   const activeHospitalMotto = facilityBranding?.motto || facilityBranding?.facilityTagline || 'Smart Healthcare, Better Care.';
-  const activeLogoUrl = facilityBranding?.logoUrl || '/gbs-official-logo.png';
+  const rawLogoUrl = facilityBranding?.logoUrl;
+  const activeLogoUrl =
+    rawLogoUrl && !rawLogoUrl.includes('photo-1587351021759')
+      ? rawLogoUrl
+      : '/gbs-official-logo.png';
   const activeOrganizationType = facilityBranding?.organizationType || 'PRIVATE_HOSPITAL';
 
   const openHospitalNameModal = () => {
