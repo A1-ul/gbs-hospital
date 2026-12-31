@@ -1177,8 +1177,15 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main data-scroll-container="main-workspace" style={{ position: 'relative', zIndex: 4, flex: 1, padding: '14px 16px 68px', maxWidth: '1600px', margin: '0 auto', width: '100%' }}>
+      {/* Main Content Area — Full-Bleed for Unified Blueprint Shell; Contained for Developer Console */}
+      <main
+        data-scroll-container="main-workspace"
+        style={
+          isDeveloperRoute(activeModule)
+            ? { position: 'relative', zIndex: 4, flex: 1, padding: '14px 16px 68px', maxWidth: '1600px', margin: '0 auto', width: '100%' }
+            : { position: 'relative', zIndex: 4, flex: 1, padding: 0, width: '100%' }
+        }
+      >
         {/* Automatic Closing-Time Clock-Out Reminder Banner (Folder 3 Pages 18, 20-21) */}
         {attendanceGateStatus?.todayStatus?.clockOutReminder?.due && !clockOutReminderDismissed && (
           <div
@@ -1595,134 +1602,8 @@ export default function App() {
             <>
             {/* Dynamic View Display */}
             {activeModule === 'OVERVIEW' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                {/* Real Hospital Exterior Hero Banner */}
-                <div
-                  className="glass-panel"
-                  style={{
-                    position: 'relative',
-                    height: '240px',
-                    borderRadius: '10px',
-                    overflow: 'hidden',
-                    display: 'flex',
-                    alignItems: 'flex-end',
-                    padding: '30px',
-                    border: '1px solid var(--border-gold-strong)',
-                    boxShadow: 'var(--shadow-gold)'
-                  }}
-                >
-                  <img
-                    src="/assets/images/hospital_hero_exterior.jpg"
-                    alt="Hospital Facility Exterior"
-                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                  <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(6,12,24,0.96) 20%, rgba(6,12,24,0.45) 80%, rgba(6,12,24,0.2) 100%)' }} />
-
-                  <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
-                    <div>
-                      <span className="gbs-hero-meta" style={{ fontSize: '0.8rem', fontWeight: 700, color: '#E7CF88', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                        {t('overview.welcome', 'Welcome to')} {facilityBranding?.hospitalName || 'GBS Hospital'} • {activeCountry.flag} {activeCountry.name} ({activeCountry.currencyCode}) • {activeLanguage.nativeName}
-                      </span>
-                      <h2 className="header-3d" style={{ fontSize: '2rem', marginTop: '4px', color: '#E7CF88' }}>
-                        {t('overview.heroTitle', 'Hospital Daily Workspace & Care Hub')}
-                      </h2>
-                      <p className="gbs-hero-meta" style={{ fontSize: '0.9rem', color: '#F7F5EF', maxWidth: '680px' }}>
-                        {t('overview.heroSubtitle', 'Everything your hospital team needs in one simple place — live patient numbers, bed status, medicine stock, lab results, and billing.')}
-                      </p>
-                    </div>
-
-                    {/* Safety Status & Refresh */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                      <button onClick={loadGlobalOverview} className="btn-outline-gold" style={{ padding: '8px 14px', fontSize: '0.82rem', background: 'rgba(9, 24, 48, 0.85)', color: '#F7F5EF' }}>
-                        <RefreshCw size={14} /> {t('overview.refreshNumbers', 'Refresh Numbers')}
-                      </button>
-                      <div style={{ background: 'rgba(9, 24, 48, 0.88)', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-gold)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <Shield style={{ color: '#34D399', width: '22px', height: '22px' }} />
-                        <div>
-                          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#34D399' }}>{t('overview.safetyAlwaysOn', 'Patient Safety Always On')}</div>
-                          <div className="gbs-hero-meta" style={{ fontSize: '0.72rem', color: '#D8D2C5' }}>{t('overview.emergency247', 'Emergency care stays open 24/7')} • {activeCountry.emergencyNumber}</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Live Summary Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
-                  <div
-                    onClick={() => openDetailPage({ detailType: 'VIEW_RECORDS', moduleKey: 'CLINICAL', recordId: 'opd-today', title: 'Patient Visits Today', recordData: { opdToday: globalStats.opdToday, totalConsultations: globalStats.totalConsultations, encountersToday: globalStats.opdEncountersToday } })}
-                    className="glass-panel"
-                    style={{ padding: '18px 20px', borderLeft: '4px solid var(--gold-400)', cursor: 'pointer' }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('overview.visitsToday', 'Patient Visits Today')}</span>
-                      <Activity size={18} style={{ color: 'var(--gold-400)' }} />
-                    </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>
-                      {(globalStats.opdToday ?? 0).toLocaleString()}
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--status-online)', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>{globalStats.totalConsultations ?? 0} total doctor visits</span>
-                      <span style={{ color: 'var(--gold-400)' }}>See List →</span>
-                    </div>
-                  </div>
-
-                  <div
-                    onClick={() => openDetailPage({ detailType: 'VIEW_RECORDS', moduleKey: 'WARDS', recordId: 'admissions-census', title: 'Patients Currently Admitted', recordData: { admissions: globalStats.admissions, occupiedBeds: globalStats.occupiedBeds, totalBeds: globalStats.totalBeds, bedOccupancyRate: globalStats.bedOccupancyRate } })}
-                    className="glass-panel"
-                    style={{ padding: '18px 20px', borderLeft: '4px solid var(--status-info)', cursor: 'pointer' }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('overview.admittedPatients', 'Admitted Patients')}</span>
-                      <Bed size={18} style={{ color: 'var(--status-info)' }} />
-                    </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>
-                      {(globalStats.admissions ?? 0).toLocaleString()}
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>{globalStats.occupiedBeds}/{globalStats.totalBeds} beds in use ({globalStats.bedOccupancyRate})</span>
-                      <span style={{ color: 'var(--gold-400)' }}>See Beds →</span>
-                    </div>
-                  </div>
-
-                  <div
-                    onClick={() => openDetailPage({ detailType: 'VIEW_RECORDS', moduleKey: 'SURGERY', recordId: 'surgeries-scheduled', title: 'Scheduled Surgeries', recordData: { scheduledSurgeries: globalStats.surgeries, totalOperatingTheatres: globalStats.totalOperatingTheatres, inProgressSurgeries: globalStats.inProgressSurgeries } })}
-                    className="glass-panel"
-                    style={{ padding: '18px 20px', borderLeft: '4px solid var(--status-warning)', cursor: 'pointer' }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('overview.scheduledSurgeries', 'Scheduled Surgeries')}</span>
-                      <Stethoscope size={18} style={{ color: 'var(--status-warning)' }} />
-                    </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>
-                      {(globalStats.surgeries ?? 0).toLocaleString()}
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>{globalStats.totalOperatingTheatres ?? 0} rooms • {globalStats.inProgressSurgeries ?? 0} in progress</span>
-                      <span style={{ color: 'var(--gold-400)' }}>See Schedule →</span>
-                    </div>
-                  </div>
-
-                  <div
-                    onClick={() => openDetailPage({ detailType: 'VIEW_RECORDS', moduleKey: 'WARDS', recordId: 'discharges-cleared', title: 'Discharged Patients', recordData: { dischargesCleared: globalStats.discharges, totalInvoices: globalStats.totalInvoices } })}
-                    className="glass-panel"
-                    style={{ padding: '18px 20px', borderLeft: '4px solid var(--status-online)', cursor: 'pointer' }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('overview.patientsSentHome', 'Patients Sent Home')}</span>
-                      <CheckCircle size={18} style={{ color: 'var(--status-online)' }} />
-                    </div>
-                    <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '6px' }}>
-                      {(globalStats.discharges ?? 0).toLocaleString()}
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--status-online)', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>Cleared by pharmacy & billing</span>
-                      <span style={{ color: 'var(--gold-400)' }}>See List →</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Folder 10 Blueprint Analytics Overview, 6 Quick Actions & System Status + Recent Activities, Calendar & Notifications */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {/* Exact Blueprint Row 1 (4 KPIs) + Row 2 (Analytics, Quick Actions 3x2, System Status) + Row 3 (Activities, Calendar, Notifications) */}
                 <BlueprintOverviewPanels
                   globalStats={globalStats}
                   activeModule={activeModule}
@@ -2273,9 +2154,9 @@ export default function App() {
             gap: '5px',
             padding: '4px 7px',
             borderRadius: '999px',
-            background: '#091830',
-            border: '1px solid #C29B4F',
-            boxShadow: '0 8px 24px rgba(9, 24, 48, 0.5)'
+            background: '#6E0D14',
+            border: '1px solid #D98A16',
+            boxShadow: '0 8px 24px rgba(77, 6, 11, 0.45)'
           }}
         >
           {(activeDetail || activeModule !== 'OVERVIEW') && (

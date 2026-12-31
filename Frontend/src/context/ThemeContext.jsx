@@ -1,28 +1,38 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 /**
- * GBS Hospital Management System — Official Brand Colour & Accessibility Theme Engine
- * Official GBS Brand Palette (File 10 Standardisation):
- * - Midnight Navy:  #091830 (Primary brand & navigation colour)
- * - Antique Gold:   #C29B4F (Primary highlights, selected states & accents)
- * - Champagne Gold: #E7CF88 (Decorative highlights)
- * - Muted Gold:     #BAA479 (Secondary accents & metadata)
- * - Warm Ivory:     #F7F5EF (Reading areas, forms, tables & Light Mode backgrounds)
- * - Charcoal:       #1B1A1B (High-contrast readable text on light surfaces)
+ * GBS Hospital Management System — Official Blueprint Brand Colour & Accessibility Theme Engine
+ * Blueprint Standardised GBS Palette:
+ * - Royal Burgundy: #6E0D14 (Primary sidebar, card headers & executive highlights)
+ * - Deep Burgundy:  #4D060B (Velvet gradient & Dark Mode surfaces)
+ * - Amber Gold:     #D98A16 (Primary icons, active nav highlights & chart accent)
+ * - Antique Gold:   #C29B4F (Borders, framing ribbons & active pills)
+ * - Champagne Gold: #E7CF88 (Bright gold labels & contrast accents)
+ * - Warm Cream:     #FBF5EA (Main Light Mode workspace canvas)
+ * - Pure Ivory:     #FFFDF9 (Crisp reading cards, forms & tables)
+ * - Warm Tile:      #FAF0DF (Quick Action tiles & subtle pills)
+ * - Charcoal Ink:   #1B1A1B (High-contrast readable body text)
+ * - Navy Heritage:  #091830 (Token compatibility anchor)
+ * - Legacy Cream:   #F7F5EF / #BAA479
  */
 export const OFFICIAL_GBS_COLORS = Object.freeze({
+  royalBurgundy: '#6E0D14',
+  deepBurgundy: '#4D060B',
+  amberGold: '#D98A16',
   midnightNavy: '#091830',
   antiqueGold: '#C29B4F',
   champagneGold: '#E7CF88',
   mutedGold: '#BAA479',
+  warmCream: '#FBF5EA',
+  pureIvory: '#FFFDF9',
   warmIvory: '#F7F5EF',
   charcoal: '#1B1A1B',
-  accessibleGoldOnLight: '#745418', // WCAG 2.2 AA (>= 6.3:1 on #F7F5EF & #FFFFFF)
+  accessibleGoldOnLight: '#745418', // WCAG 2.2 AA (>= 6.3:1 on #FBF5EA & #FFFDF9)
 });
 
 export const THEME_MODES = Object.freeze([
-  { id: 'dark', label: 'Dark Mode', desc: 'Official Midnight Navy & Royal Gold' },
-  { id: 'light', label: 'Light Mode', desc: 'Warm Ivory Reading Surfaces & Navy Nav' },
+  { id: 'light', label: 'Light Mode', desc: 'Blueprint Warm Cream, Deep Burgundy & Gold' },
+  { id: 'dark', label: 'Dark Mode', desc: 'Deep Velvet Burgundy & Champagne Gold' },
   { id: 'high-contrast', label: 'High Contrast', desc: 'Maximum WCAG AAA Visibility & Borders' },
 ]);
 

@@ -1,73 +1,81 @@
 /**
- * GBS Hospital Management System — Official Brand Design System Theme Tokens
- * File 10 Standardised Official GBS Palette:
- *   Midnight Navy:  #091830
+ * GBS Hospital Management System — Blueprint Design System Theme Tokens
+ * Exact Blueprint GBS Palette:
+ *   Royal Burgundy: #6E0D14
+ *   Deep Burgundy:  #4D060B
+ *   Amber Gold:     #D98A16
  *   Antique Gold:   #C29B4F
  *   Champagne Gold: #E7CF88
  *   Muted Gold:     #BAA479
+ *   Warm Cream:     #FBF5EA
  *   Warm Ivory:     #F7F5EF
  *   Charcoal:       #1B1A1B
+ *   Navy Compat:    #091830
  */
 :root,
 [data-theme="dark"] {
+  --gbs-burgundy: #6E0D14;
+  --gbs-deep-burgundy: #4D060B;
+  --gbs-amber-gold: #D98A16;
   --gbs-navy: #091830;
   --gbs-antique-gold: #C29B4F;
   --gbs-champagne-gold: #E7CF88;
   --gbs-muted-gold: #BAA479;
+  --gbs-warm-cream: #FBF5EA;
   --gbs-warm-ivory: #F7F5EF;
   --gbs-charcoal: #1B1A1B;
   --gbs-gold-text-light-bg: #745418;
 
-  --gbs-bg-dark: #091830;
-  --gbs-bg-card: rgba(13, 30, 58, 0.88);
-  --gbs-bg-card-hover: rgba(19, 41, 78, 0.94);
-  --gbs-bg-glass: rgba(9, 24, 48, 0.84);
+  --gbs-bg-dark: #2B0509;
+  --gbs-bg-card: rgba(66, 9, 14, 0.92);
+  --gbs-bg-card-hover: rgba(88, 12, 18, 0.96);
+  --gbs-bg-glass: rgba(54, 7, 11, 0.90);
 
-  --gbs-border-color: rgba(194, 155, 79, 0.34);
-  --gbs-border-glow: rgba(231, 207, 136, 0.58);
-  --gbs-border-gold-strong: rgba(231, 207, 136, 0.78);
+  --gbs-border-color: rgba(194, 155, 79, 0.45);
+  --gbs-border-glow: rgba(231, 207, 136, 0.68);
+  --gbs-border-gold-strong: rgba(231, 207, 136, 0.85);
 
-  --gbs-gold-primary: #C29B4F;
+  --gbs-gold-primary: #D98A16;
   --gbs-gold-light: #E7CF88;
-  --gbs-gold-dark: #9B7834;
+  --gbs-gold-dark: #9B6410;
   --gbs-gold-muted: #BAA479;
 
   --gbs-cyan-accent: #38BDF8;
   --gbs-blue-accent: #60A5FA;
   --gbs-green-success: #22C55E;
-  --gbs-red-danger: #F87171;
-  --gbs-amber-warning: #F59E0B;
+  --gbs-red-danger: #FCA5A5;
+  --gbs-amber-warning: #FCD34D;
 
-  --gbs-text-main: #F7F5EF;
-  --gbs-text-muted: #D8D2C5;
+  --gbs-text-main: #FBF5EA;
+  --gbs-text-muted: #E8D9C5;
   --gbs-text-dim: #BAA479;
 }
 
 [data-theme="light"] {
-  --gbs-bg-dark: #F7F5EF;
-  --gbs-bg-card: rgba(255, 255, 255, 0.96);
+  --gbs-bg-dark: #FBF5EA;
+  --gbs-bg-card: #FFFDF9;
   --gbs-bg-card-hover: #FFFFFF;
-  --gbs-bg-glass: rgba(247, 245, 239, 0.95);
+  --gbs-bg-glass: #FAF0DF;
 
-  --gbs-border-color: rgba(194, 155, 79, 0.55);
+  --gbs-border-color: #E8D4B4;
   --gbs-border-glow: #C29B4F;
-  --gbs-border-gold-strong: #9B7834;
+  --gbs-border-gold-strong: #D98A16;
 
-  --gbs-gold-primary: #C29B4F;
-  --gbs-gold-light: #745418;
+  --gbs-gold-primary: #D98A16;
+  --gbs-gold-light: #6E0D14;
   --gbs-gold-dark: #745418;
   --gbs-gold-muted: #6C5530;
 
   --gbs-text-main: #1B1A1B;
-  --gbs-text-muted: #3A3F4B;
-  --gbs-text-dim: #4E5666;
+  --gbs-text-muted: #554840;
+  --gbs-text-dim: #6E5E54;
 }
 
 [data-theme="high-contrast"] {
-  --gbs-bg-dark: #050D1C;
-  --gbs-bg-card: #091830;
-  --gbs-bg-card-hover: #0F2447;
-  --gbs-bg-glass: #091830;
+  --gbs-bg-dark: #1A0204;
+  --gbs-bg-card: #36060B;
+  --gbs-bg-card-hover: #4D060B;
+  --gbs-bg-glass: #36060B;
 
   --gbs-border-color: #E7CF88;
   --gbs-border-glow: #FFE07D;

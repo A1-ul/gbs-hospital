@@ -98,10 +98,10 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
   const latest = events[0];
 
   const getColors = (type) => {
-    if (type === 'success') return { border: 'rgba(52,211,153,0.75)', bg: 'rgba(9,24,48,0.96)', text: '#6ee7b7', Icon: CheckCircle2 };
-    if (type === 'warning') return { border: 'rgba(231,207,136,0.8)', bg: 'rgba(9,24,48,0.96)', text: '#FCD34D', Icon: AlertTriangle };
-    if (type === 'error') return { border: 'rgba(252,165,165,0.8)', bg: 'rgba(9,24,48,0.96)', text: '#FCA5A5', Icon: XCircle };
-    return { border: 'rgba(194,155,79,0.78)', bg: 'rgba(9,24,48,0.96)', text: '#E7CF88', Icon: Activity };
+    if (type === 'success') return { border: 'rgba(52,211,153,0.75)', bg: 'rgba(67,6,10,0.96)', text: '#6ee7b7', Icon: CheckCircle2 };
+    if (type === 'warning') return { border: 'rgba(231,207,136,0.82)', bg: 'rgba(67,6,10,0.96)', text: '#FCD34D', Icon: AlertTriangle };
+    if (type === 'error') return { border: 'rgba(252,165,165,0.82)', bg: 'rgba(67,6,10,0.96)', text: '#FCA5A5', Icon: XCircle };
+    return { border: 'rgba(217,138,22,0.78)', bg: 'rgba(67,6,10,0.96)', text: '#E7CF88', Icon: Activity };
   };
 
   const handleCopyText = async (txt, label) => {
@@ -204,12 +204,13 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
         className="gbs-brain-bar no-print"
         style={{
           position: 'fixed',
-          bottom: '10px',
+          bottom: '8px',
           right: '14px',
           left: '14px',
           maxWidth: '1560px',
           margin: '0 auto',
           zIndex: 9990,
+          pointerEvents: 'none',
         }}
       >
         {expanded && (
@@ -222,6 +223,7 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
               display: 'flex',
               flexDirection: 'column',
               gap: '8px',
+              pointerEvents: 'auto',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: '1px solid rgba(243,217,126,0.35)', paddingBottom: '6px' }}>
@@ -291,8 +293,8 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
                         gap: '10px',
                         padding: '6px 10px',
                         borderRadius: '6px',
-                        background: 'rgba(9,24,48,0.92)',
-                        border: '1px solid rgba(194,155,79,0.28)',
+                        background: 'rgba(67,6,10,0.92)',
+                        border: '1px solid rgba(217,138,22,0.32)',
                         fontSize: '0.76rem',
                         flexWrap: 'wrap',
                       }}
@@ -338,16 +340,17 @@ export default function SystemFeedbackBrain({ currentRole, activeModule }) {
           onClick={() => setExpanded((v) => !v)}
           style={{
             cursor: 'pointer',
-            background: 'linear-gradient(90deg, #091830 0%, #0E2346 50%, #091830 100%)',
-            border: '1.5px solid #C29B4F',
+            pointerEvents: 'auto',
+            background: 'linear-gradient(90deg, #6E0D14 0%, #4D060B 50%, #6E0D14 100%)',
+            border: '1.5px solid #D98A16',
             borderRadius: '8px',
-            padding: '6px 12px',
+            padding: '5px 12px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '6px 12px',
-            boxShadow: '0 6px 20px rgba(9,24,48,0.55)',
+            boxShadow: '0 6px 20px rgba(77,6,11,0.42)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '180px', flex: '1 1 240px', overflow: 'hidden' }}>

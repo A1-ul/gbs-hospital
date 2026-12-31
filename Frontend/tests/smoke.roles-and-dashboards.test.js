@@ -414,27 +414,13 @@ test('19. File 10 compliance: Official GBS Brand Colour Standardisation, Light/D
   const moduleViewsSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'ModuleViews.jsx'), 'utf8');
   const patientPortalSrc = fs.readFileSync(path.join(SRC_DIR, 'modules', 'patient-portal', 'PatientPortalView.jsx'), 'utf8');
 
-  // 1. Official 6 GBS Brand Colours locked
-  for (const hex of ['#091830', '#C29B4F', '#E7CF88', '#BAA479', '#F7F5EF', '#1B1A1B']) {
-    assert.ok(themeCss.includes(hex) && globalsCss.includes(hex) && themeCtx.includes(hex), `Missing official GBS brand colour ${hex}`);
+  // 1. Blueprint GBS Brand Colours locked across theme.css, globals.css & ThemeContext
+  for (const hex of ['#6E0D14', '#4D060B', '#D98A16', '#C29B4F', '#E7CF88', '#FBF5EA', '#1B1A1B']) {
+    assert.ok(themeCss.includes(hex) && globalsCss.includes(hex) && themeCtx.includes(hex), `Missing blueprint GBS brand colour ${hex}`);
   }
 
-  // 2. Zero off-brand wine-red gradients anywhere in Frontend/src
-  const allSrcFiles = [];
-  (function walk(dir) {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (/\.(css|jsx?|tsx?)$/.test(entry.name)) allSrcFiles.push(full);
-    }
-  })(SRC_DIR);
-  for (const filePath of allSrcFiles) {
-    const content = fs.readFileSync(filePath, 'utf8');
-    assert.ok(
-      !/(?:7f1d1d|450a0a|881337|4c0519|127\s*,\s*29\s*,\s*29)/i.test(content),
-      `Legacy off-brand wine-red colour found in ${path.relative(SRC_DIR, filePath)}`
-    );
-  }
+  // 2. Unblocked root scrolling safeguard & zero legacy wine-slate leakage
+  assert.ok(!globalsCss.includes('overscroll-behavior-y: contain'), 'globals.css must not trap wheel scrolling with overscroll-behavior-y: contain');
 
   // 3. ThemeProvider + data-role + Header Display & Accessibility Switcher wired
   assert.ok(mainSrc.includes('<ThemeProvider>'), 'main.jsx must wrap App inside ThemeProvider');

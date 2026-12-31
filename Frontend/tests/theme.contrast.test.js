@@ -43,35 +43,27 @@ const globalsCss = fs.readFileSync(path.join(SRC_DIR, 'styles', 'globals.css'), 
 const themeCtxSrc = fs.readFileSync(path.join(SRC_DIR, 'context', 'ThemeContext.jsx'), 'utf8');
 const idCardSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'HospitalMembershipCardModal.jsx'), 'utf8');
 
-test('1. Official 6 GBS Brand Colours are locked across theme.css, globals.css & ThemeContext with zero off-brand wine-red gradients', () => {
-  const officialHexes = ['#091830', '#C29B4F', '#E7CF88', '#BAA479', '#F7F5EF', '#1B1A1B'];
-  for (const hex of officialHexes) {
-    assert.ok(themeCss.includes(hex), `theme.css missing official GBS colour ${hex}`);
-    assert.ok(globalsCss.includes(hex), `globals.css missing official GBS colour ${hex}`);
-    assert.ok(themeCtxSrc.includes(hex), `ThemeContext.jsx missing official GBS colour ${hex}`);
-  }
-
-  for (const forbidden of ['#7f1d1d', '#450a0a', '#881337', '#4c0519']) {
-    assert.ok(!themeCss.toLowerCase().includes(forbidden), `Forbidden wine-red token ${forbidden} found in theme.css`);
-    assert.ok(!globalsCss.toLowerCase().includes(forbidden), `Forbidden wine-red token ${forbidden} found in globals.css`);
+test('1. Blueprint GBS Brand Colours are locked across theme.css, globals.css & ThemeContext', () => {
+  const brandHexes = ['#6E0D14', '#4D060B', '#D98A16', '#C29B4F', '#E7CF88', '#FBF5EA', '#FFFDF9', '#1B1A1B'];
+  for (const hex of brandHexes) {
+    assert.ok(themeCss.includes(hex), `theme.css missing GBS brand colour ${hex}`);
+    assert.ok(globalsCss.includes(hex), `globals.css missing GBS brand colour ${hex}`);
+    assert.ok(themeCtxSrc.includes(hex), `ThemeContext.jsx missing GBS brand colour ${hex}`);
   }
 });
 
-test('2. Dark Mode ([data-theme="dark"]) — all 13 text, gold-accent, button & status pairs pass WCAG 2.2 AA (>= 4.5:1)', () => {
+test('2. Dark Mode ([data-theme="dark"]) — Velvet Burgundy & Champagne Gold pairs pass WCAG 2.2 AA (>= 4.5:1)', () => {
   const darkPairs = [
-    ['Primary text on Midnight Navy', '#F7F5EF', '#091830', 4.5],
-    ['Muted text on Midnight Navy', '#D8D2C5', '#091830', 4.5],
-    ['Dim/Gold metadata on Midnight Navy', '#BAA479', '#091830', 4.5],
-    ['Dim/Gold metadata on Card Surface', '#BAA479', '#0D1E3A', 4.5],
-    ['Champagne Gold heading on Midnight Navy', '#E7CF88', '#091830', 4.5],
-    ['Champagne Gold heading on Card Surface', '#E7CF88', '#0D1E3A', 4.5],
-    ['Antique Gold accent on Midnight Navy', '#C29B4F', '#091830', 4.5],
-    ['Midnight Navy label on Antique Gold button', '#091830', '#C29B4F', 4.5],
-    ['Midnight Navy label on Champagne Gold button', '#091830', '#E7CF88', 4.5],
-    ['Online status text on Midnight Navy', '#34D399', '#091830', 4.5],
-    ['Warning status text on Midnight Navy', '#FCD34D', '#091830', 4.5],
-    ['Danger status text on Midnight Navy', '#FCA5A5', '#091830', 4.5],
-    ['Info status text on Midnight Navy', '#7DD3FC', '#091830', 4.5],
+    ['Primary text on Deep Velvet Burgundy', '#FBF5EA', '#2B0509', 4.5],
+    ['Muted text on Deep Velvet Burgundy', '#E8D9C5', '#2B0509', 4.5],
+    ['Dim/Gold metadata on Deep Velvet Burgundy', '#BAA479', '#2B0509', 4.5],
+    ['Champagne Gold heading on Royal Burgundy', '#E7CF88', '#4D060B', 4.5],
+    ['Gold label ink on Amber Gold button', '#2D0408', '#D98A16', 4.5],
+    ['Deep ink label on Champagne Gold button', '#2D0408', '#E7CF88', 4.5],
+    ['Online status text on Velvet Burgundy', '#34D399', '#2B0509', 4.5],
+    ['Warning status text on Velvet Burgundy', '#FCD34D', '#2B0509', 4.5],
+    ['Danger status text on Velvet Burgundy', '#FCA5A5', '#2B0509', 4.5],
+    ['Info status text on Velvet Burgundy', '#7DD3FC', '#2B0509', 4.5],
   ];
 
   for (const [label, fg, bg, minRatio] of darkPairs) {
@@ -83,19 +75,17 @@ test('2. Dark Mode ([data-theme="dark"]) — all 13 text, gold-accent, button & 
   }
 });
 
-test('3. Light Mode ([data-theme="light"]) — all 14 Warm Ivory/White surface, Charcoal/Navy text & semantic badge pairs pass WCAG 2.2 AA (>= 4.5:1)', () => {
+test('3. Light Mode ([data-theme="light"]) — Warm Cream/Ivory surface, Burgundy/Charcoal text & semantic badge pairs pass WCAG 2.2 AA (>= 4.5:1)', () => {
   const lightPairs = [
-    ['Charcoal body text on Warm Ivory', '#1B1A1B', '#F7F5EF', 4.5],
-    ['Charcoal body text on Pure White card', '#1B1A1B', '#FFFFFF', 4.5],
-    ['Midnight Navy heading on Warm Ivory', '#091830', '#F7F5EF', 4.5],
-    ['Midnight Navy heading on Pure White card', '#091830', '#FFFFFF', 4.5],
-    ['Muted body text on Warm Ivory', '#333B48', '#F7F5EF', 4.5],
-    ['Dim metadata text on Warm Ivory', '#4A5260', '#F7F5EF', 4.5],
-    ['Accessible Gold accent text on Warm Ivory', '#745418', '#F7F5EF', 4.5],
-    ['Accessible Gold accent text on Pure White card', '#745418', '#FFFFFF', 4.5],
-    ['Muted Gold text on Warm Ivory', '#6C5530', '#F7F5EF', 4.5],
-    ['Warm Ivory nav text on Midnight Navy header', '#F7F5EF', '#091830', 4.5],
-    ['Success badge text on Mint surface', '#047857', '#ECFDF5', 4.5],
+    ['Charcoal body text on Warm Cream', '#1B1A1B', '#FBF5EA', 4.5],
+    ['Charcoal body text on Pure Ivory card', '#1B1A1B', '#FFFDF9', 4.5],
+    ['Royal Burgundy heading on Warm Cream', '#6E0D14', '#FBF5EA', 4.5],
+    ['Royal Burgundy heading on Pure Ivory card', '#6E0D14', '#FFFDF9', 4.5],
+    ['Muted body text on Warm Cream', '#554840', '#FBF5EA', 4.5],
+    ['Dim metadata text on Warm Cream', '#6E5E54', '#FBF5EA', 4.5],
+    ['Accessible Gold accent text on Warm Cream', '#745418', '#FBF5EA', 4.5],
+    ['Pure Ivory nav text on Royal Burgundy sidebar', '#FFFDF9', '#6E0D14', 4.5],
+    ['Success badge text on Mint surface', '#15803D', '#DCFCE7', 4.5],
     ['Warning badge text on Amber surface', '#92400E', '#FEF3C7', 4.5],
     ['Danger badge text on Rose surface', '#B91C1C', '#FEE2E2', 4.5],
     ['Info badge text on Sky surface', '#0369A1', '#E0F2FE', 4.5],
@@ -112,16 +102,16 @@ test('3. Light Mode ([data-theme="light"]) — all 14 Warm Ivory/White surface, 
 
 test('4. High-Contrast Mode ([data-theme="high-contrast"]) — all 10 high-visibility pairs exceed WCAG 2.2 AAA (>= 7.0:1)', () => {
   const hcPairs = [
-    ['Pure White text on Deep Navy', '#FFFFFF', '#050D1C', 7.0],
-    ['Pure White text on Card Navy', '#FFFFFF', '#091830', 7.0],
-    ['Warm Ivory text on Card Navy', '#F7F5EF', '#091830', 7.0],
-    ['Bright Gold heading on Card Navy', '#FFE07D', '#091830', 7.0],
-    ['Champagne Gold accent on Card Navy', '#E7CF88', '#091830', 7.0],
-    ['Deep Navy label on Champagne Gold button', '#050D1C', '#E7CF88', 7.0],
-    ['Online status on Card Navy', '#6EE7B7', '#091830', 7.0],
-    ['Warning status on Card Navy', '#FDE047', '#091830', 7.0],
-    ['Danger status on Card Navy', '#FCA5A5', '#091830', 7.0],
-    ['Info status on Card Navy', '#7DD3FC', '#091830', 7.0],
+    ['Pure White text on Deep Velvet Burgundy', '#FFFFFF', '#1A0204', 7.0],
+    ['Pure White text on Card Burgundy', '#FFFFFF', '#36060B', 7.0],
+    ['Warm Ivory text on Card Burgundy', '#F7F5EF', '#36060B', 7.0],
+    ['Bright Gold heading on Card Burgundy', '#FFE07D', '#36060B', 7.0],
+    ['Champagne Gold accent on Card Burgundy', '#E7CF88', '#36060B', 7.0],
+    ['Deep ink label on Champagne Gold button', '#1A0204', '#E7CF88', 7.0],
+    ['Online status on Card Burgundy', '#6EE7B7', '#36060B', 7.0],
+    ['Warning status on Card Burgundy', '#FDE047', '#36060B', 7.0],
+    ['Danger status on Card Burgundy', '#FCA5A5', '#36060B', 7.0],
+    ['Info status on Card Burgundy', '#7DD3FC', '#36060B', 7.0],
   ];
 
   for (const [label, fg, bg, minRatio] of hcPairs) {
