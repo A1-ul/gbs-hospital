@@ -13,9 +13,12 @@ import {
   savePageViewState,
   loadPageViewState,
   scrollNewPageToTop,
+  scrollPageToTop,
+  scrollPageToBottom,
   restoreScrollSnapshot,
   cancelPendingScrollRestoration,
 } from '../src/services/navigation.manager.js';
+import { convertCurrencyAmount } from '../src/i18n/exchangeRates.js';
 
 function createMockBrowserEnv({ throwOnOptionsScroll = false } = {}) {
   const storage = new Map();
@@ -273,6 +276,50 @@ test('5. Consecutive multi-page history, route fallback snapshots, and search/fi
     const restoredView = loadPageViewState(detailViewKey);
     assert.equal(restoredView.detailFilter, 'NHIS');
     assert.equal(restoredView.reportCategory, 'FINANCE');
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('6. Smooth Top/Bottom scroll helpers, sub-tab URL snapshots, and FX currency conversion work accurately', () => {
+  const env = createMockBrowserEnv();
+  try {
+    env.mockWindow.scrollY = 450;
+    scrollPageToBottom();
+    assert.equal(env.mockWindow.scrollY, 2400);
+
+    scrollPageToTop();
+    assert.equal(env.mockWindow.scrollY, 0);
+
+    // Multi-dashboard & ?tab= sub-tab URL fallback snapshots stay strictly isolated
+    saveRouteFallbackSnapshot('/module/CLINICAL?tab=Nurse%20Triage%20%26%20NEWS2%20Vitals', {
+      scrollX: 0,
+      scrollY: 610,
+      containers: {},
+      context: { role: 'NURSE', subTab: 'Nurse Triage & NEWS2 Vitals' },
+      capturedAt: 10
+    });
+    saveRouteFallbackSnapshot('/module/BILLING?tab=Pending%20Invoices', {
+      scrollX: 0,
+      scrollY: 295,
+      containers: {},
+      context: { role: 'ACCOUNTANT', subTab: 'Pending Invoices' },
+      capturedAt: 11
+    });
+
+    assert.equal(
+      loadRouteFallbackSnapshot('/module/CLINICAL?tab=Nurse%20Triage%20%26%20NEWS2%20Vitals').scrollY,
+      610
+    );
+    assert.equal(
+      loadRouteFallbackSnapshot('/module/BILLING?tab=Pending%20Invoices').scrollY,
+      295
+    );
+
+    // Currency FX conversions
+    assert.equal(convertCurrencyAmount(152, 'GHS', 'USD'), 10);
+    assert.equal(convertCurrencyAmount(100, 'USD', 'GBP'), 79);
+    assert.equal(convertCurrencyAmount(250, 'EUR', 'EUR'), 250);
   } finally {
     env.cleanup();
   }

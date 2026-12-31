@@ -1779,6 +1779,10 @@ export const api = {
     request('/international/languages', { silentError: true }),
   getInternationalProfile: () =>
     request('/international/profile', { silentError: true }),
+  getExchangeRates: (base = 'USD') =>
+    request(`/international/exchange-rates?base=${encodeURIComponent(base)}`, { silentError: true }),
+  convertCurrency: ({ amount, from = 'GHS', to = 'USD' }) =>
+    request(`/international/convert?amount=${encodeURIComponent(amount)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { silentError: true }),
   updateInternationalProfile: (payload) =>
     request('/international/profile', {
       method: 'PUT',

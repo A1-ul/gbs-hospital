@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { SUPPORTED_LANGUAGES, TRANSLATIONS } from '../i18n/translations';
 import { INTERNATIONAL_COUNTRIES, GLOBAL_REGIONS } from '../i18n/countries';
+import { DEFAULT_USD_FX_RATES, convertCurrencyAmount } from '../i18n/exchangeRates';
 import { applyDomTranslation, startDomTranslationObserver } from '../i18n/domTranslator';
 import { api } from '../services/api.service';
 
@@ -28,6 +29,7 @@ export function LocaleProvider({ children }) {
   const [countryCode, setCountryCodeState] = useState(resolveInitialCountryCode);
   const [countries, setCountries] = useState(INTERNATIONAL_COUNTRIES);
   const [languages, setLanguages] = useState(SUPPORTED_LANGUAGES);
+  const [exchangeRates, setExchangeRates] = useState(DEFAULT_USD_FX_RATES);
   const [savingDefault, setSavingDefault] = useState(false);
 
   const activeLanguage = useMemo(
@@ -69,13 +71,17 @@ export function LocaleProvider({ children }) {
       api.getInternationalCountries().catch(() => null),
       api.getSupportedLanguages().catch(() => null),
       api.getInternationalProfile().catch(() => null),
-    ]).then(([countriesRes, languagesRes, profileRes]) => {
+      api.getExchangeRates('USD').catch(() => null),
+    ]).then(([countriesRes, languagesRes, profileRes, fxRes]) => {
       if (!mounted) return;
       if (countriesRes?.countries && Array.isArray(countriesRes.countries) && countriesRes.countries.length > 0) {
         setCountries(countriesRes.countries);
       }
       if (languagesRes?.languages && Array.isArray(languagesRes.languages) && languagesRes.languages.length > 0) {
         setLanguages(languagesRes.languages);
+      }
+      if (fxRes?.ratesRelativeToUsd && typeof fxRes.ratesRelativeToUsd === 'object') {
+        setExchangeRates((prev) => ({ ...prev, ...fxRes.ratesRelativeToUsd }));
       }
       // Only adopt server hospital default if user has not manually chosen a local preference yet
       if (typeof window !== 'undefined' && profileRes) {
@@ -136,10 +142,21 @@ export function LocaleProvider({ children }) {
     [languageCode]
   );
 
+  const convertCurrency = useCallback(
+    (amount, fromCurrencyCode = 'GHS', overrideTargetCurrencyCode) => {
+      const targetCurrency = overrideTargetCurrencyCode || activeCountry?.currencyCode || 'GHS';
+      return convertCurrencyAmount(amount, fromCurrencyCode, targetCurrency, exchangeRates);
+    },
+    [activeCountry, exchangeRates]
+  );
+
   const formatCurrency = useCallback(
-    (amount, overrideCurrencyCode) => {
-      const num = Number(amount || 0);
+    (amount, overrideCurrencyCode, sourceCurrencyCode = null) => {
+      const rawNum = Number(amount || 0);
       const curr = overrideCurrencyCode || activeCountry?.currencyCode || 'GHS';
+      const num = sourceCurrencyCode
+        ? convertCurrencyAmount(rawNum, sourceCurrencyCode, curr, exchangeRates)
+        : rawNum;
       const symbol = activeCountry?.currencySymbol || curr;
       try {
         return new Intl.NumberFormat(activeLanguage.code === 'tw' ? 'en-GH' : activeLanguage.code, {
@@ -151,7 +168,7 @@ export function LocaleProvider({ children }) {
         return `${symbol} ${(Number.isFinite(num) ? num : 0).toFixed(2)}`;
       }
     },
-    [activeCountry, activeLanguage]
+    [activeCountry, activeLanguage, exchangeRates]
   );
 
   const value = useMemo(
@@ -164,10 +181,12 @@ export function LocaleProvider({ children }) {
       activeCountry,
       countries,
       regions: GLOBAL_REGIONS,
+      exchangeRates,
       setCountry,
       saveHospitalDefaultLocale,
       savingDefault,
       t,
+      convertCurrency,
       formatCurrency,
       isRtl: activeLanguage.dir === 'rtl',
     }),
@@ -179,10 +198,12 @@ export function LocaleProvider({ children }) {
       countryCode,
       activeCountry,
       countries,
+      exchangeRates,
       setCountry,
       saveHospitalDefaultLocale,
       savingDefault,
       t,
+      convertCurrency,
       formatCurrency,
     ]
   );
@@ -206,6 +227,8 @@ export function useLocale() {
       saveHospitalDefaultLocale: async () => null,
       savingDefault: false,
       t: (key, fallback) => TRANSLATIONS.en[key] || fallback || key,
+      exchangeRates: DEFAULT_USD_FX_RATES,
+      convertCurrency: (amount, from = 'GHS', to = 'GHS') => convertCurrencyAmount(amount, from, to, DEFAULT_USD_FX_RATES),
       formatCurrency: (amount) => `GHS ${Number(amount || 0).toFixed(2)}`,
       isRtl: false,
     };

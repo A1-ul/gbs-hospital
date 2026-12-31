@@ -798,3 +798,26 @@ test('34. Folder 8 Universal Biometric Onboarding Engine & 3-Month Trial / Paid 
   assert.ok(billingSrc.includes('4_MONTHS') && billingSrc.includes('8_MONTHS') && billingSrc.includes('12_MONTHS') && billingSrc.includes('LIFETIME'), 'BillingPaymentsView must offer 4/8/12-Month & Lifetime renewal packages');
   assert.ok(apiSrc.includes('getOnboardingCatalogue') && apiSrc.includes('sendOnboardingOtp') && apiSrc.includes('verifyOnboardingOtp'), 'api.service.js must expose Folder 8 onboarding endpoints');
 });
+
+test('35. Folder 9 Page Navigation Engine: Global Image Lightbox, Sub-Tab ?tab= Routing, Guide Page, Scroll Top/Bottom/Back & Currency FX', () => {
+  const lightboxPath = path.join(SRC_DIR, 'components', 'ImagePreviewModal.jsx');
+  const fxPath = path.join(SRC_DIR, 'i18n', 'exchangeRates.js');
+  assert.ok(fs.existsSync(lightboxPath), 'Frontend/src/components/ImagePreviewModal.jsx must exist');
+  assert.ok(fs.existsSync(fxPath), 'Frontend/src/i18n/exchangeRates.js must exist');
+
+  const lightboxSrc = fs.readFileSync(lightboxPath, 'utf8');
+  const appSrc = fs.readFileSync(path.join(SRC_DIR, 'App.jsx'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(SRC_DIR, 'services', 'navigation.manager.js'), 'utf8');
+  const detailSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'UniversalDetailPage.jsx'), 'utf8');
+  const modalSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'AllTabsNavigatorModal.jsx'), 'utf8');
+  const localeSrc = fs.readFileSync(path.join(SRC_DIR, 'context', 'LocaleContext.jsx'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(SRC_DIR, 'styles', 'globals.css'), 'utf8');
+
+  assert.ok(lightboxSrc.includes('ZoomIn') && lightboxSrc.includes('RotateCw') && lightboxSrc.includes('gbsOpenImagePreview'), 'ImagePreviewModal must provide interactive image zoom & preview');
+  assert.ok(appSrc.includes('ImagePreviewModal') && appSrc.includes("params.get('tab')") && appSrc.includes('VIEW_OPERATING_GUIDE'), 'App.jsx must mount ImagePreviewModal, parse ?tab=, and route Quick Guide to its own page');
+  assert.ok(navSrc.includes('scrollPageToTop') && navSrc.includes('scrollPageToBottom') && navSrc.includes('isDeveloperRoute'), 'navigation.manager.js must provide Top/Bottom scroll helpers and Developer exclusion');
+  assert.ok(detailSrc.includes('VIEW_OPERATING_GUIDE') && detailSrc.includes('scrollPageToBottom') && detailSrc.includes('Back to Top'), 'UniversalDetailPage.jsx must render guide view and top/bottom scroll controls');
+  assert.ok(modalSrc.includes('subTab: sub'), 'AllTabsNavigatorModal.jsx must pass clicked subTab into module URL navigation');
+  assert.ok(localeSrc.includes('convertCurrency') && localeSrc.includes('exchangeRates'), 'LocaleContext.jsx must provide FX currency conversion');
+  assert.ok(cssSrc.includes('-webkit-overflow-scrolling: touch') && cssSrc.includes('cursor: zoom-in'), 'globals.css must harden mobile touch scrolling and clickable image cursor');
+});

@@ -214,6 +214,27 @@ export function scrollNewPageToTop() {
   });
 }
 
+export function scrollPageToTop() {
+  cancelPendingScrollRestoration();
+  if (typeof window === 'undefined') return;
+  try {
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+  } catch (_err) {
+    safeScrollTo(0, 0);
+  }
+}
+
+export function scrollPageToBottom() {
+  cancelPendingScrollRestoration();
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const maxY = Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0);
+  try {
+    window.scrollTo({ top: maxY, left: 0, behavior: 'smooth' });
+  } catch (_err) {
+    safeScrollTo(0, maxY);
+  }
+}
+
 function applyContainerScrolls(containers) {
   if (!containers || typeof containers !== 'object') return;
   const entries = Object.entries(containers);

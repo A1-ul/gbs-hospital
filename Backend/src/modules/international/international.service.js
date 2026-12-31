@@ -21,6 +21,10 @@ const {
     findCountryByCode,
     findLanguageByCode
 } = require("./international.catalog");
+const {
+    convertCurrencyAmount,
+    getExchangeRateMatrix
+} = require("./exchange-rates.catalog");
 
 const LOCALE_CONFIG_PATH = path.resolve(__dirname, "../../../../storage/locale-profile.json");
 
@@ -227,10 +231,28 @@ async function updateLocaleProfile(payload = {}, actor = {}) {
     return getLocaleProfile();
 }
 
+function getExchangeRates({ base } = {}) {
+    const matrix = getExchangeRateMatrix(base || "USD");
+    if (!matrix) {
+        throw new AppError(`Unsupported base currency: ${base}`, 400, "INVALID_BASE_CURRENCY");
+    }
+    return matrix;
+}
+
+function convertCurrency({ amount, from, to } = {}) {
+    const result = convertCurrencyAmount(amount, from || "GHS", to || "USD");
+    if (!result.valid) {
+        throw new AppError(result.reason, 400, "CURRENCY_CONVERSION_FAILED");
+    }
+    return result;
+}
+
 module.exports = {
     listCountries,
     getCountryByCode,
     listLanguages,
     getLocaleProfile,
-    updateLocaleProfile
+    updateLocaleProfile,
+    getExchangeRates,
+    convertCurrency
 };

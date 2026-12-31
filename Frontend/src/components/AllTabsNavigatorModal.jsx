@@ -421,7 +421,7 @@ export default function AllTabsNavigatorModal({
                             key={sub}
                             type="button"
                             onClick={() => {
-                              onSelectModule(item.key);
+                              onSelectModule(item.key, { subTab: sub });
                               onClose();
                             }}
                             style={{

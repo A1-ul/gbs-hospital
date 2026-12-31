@@ -1068,3 +1068,23 @@ textarea:focus {
     text-shadow: none !important;
   }
 }
+
+/* Folder 9: Global Full-Dashboard Scroll, iOS/Android Momentum Touch Scroll & Clickable Image Preview */
+html,
+body {
+  scroll-behavior: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+main,
+main section,
+[data-scroll-container],
+.table-responsive {
+  -webkit-overflow-scrolling: touch;
+  scroll-margin-top: 96px;
+}
+
+main img:not([data-no-preview="true"]) {
+  cursor: zoom-in;
+}

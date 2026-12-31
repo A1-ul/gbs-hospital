@@ -21,6 +21,8 @@ router.get("/countries", controller.getCountries);
 router.get("/countries/:code", controller.getCountryByCode);
 router.get("/languages", controller.getLanguages);
 router.get("/profile", controller.getProfile);
+router.get("/exchange-rates", controller.getExchangeRates);
+router.get("/convert", controller.convertCurrency);
 
 // Administrator / Hospital Director / Developer update endpoint (audited in PostgreSQL AuditLog)
 router.put("/profile", authMiddleware, authorizeRoles(...ADMIN_ROLES), controller.updateProfile);

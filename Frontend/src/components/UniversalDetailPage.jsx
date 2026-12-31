@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api.service';
 import { useLocale } from '../context/LocaleContext';
-import { savePageViewState, loadPageViewState } from '../services/navigation.manager';
+import { savePageViewState, loadPageViewState, scrollPageToTop, scrollPageToBottom } from '../services/navigation.manager';
 
 /**
  * GBS HOSPITAL MANAGEMENT SYSTEM
@@ -80,7 +80,25 @@ export default function UniversalDetailPage({
         setLiveData(detailState.recordData);
       }
 
-      if (detailType === 'VIEW_SYSTEM_INFORMATION') {
+      if (detailType === 'VIEW_OPERATING_GUIDE') {
+        setLiveData({
+          roleScope: currentRole,
+          activeModule: moduleKey,
+          navigationMode: 'Dedicated Full Page with Scroll Restoration & Click-to-Preview Media',
+          highlights: [
+            'Every tab, report, profile, and explanatory guide opens as its own dedicated page with Back, Top, Bottom, Refresh, and Print controls.',
+            'Click any photo, emblem, scan thumbnail, or identity graphic to zoom, rotate, inspect full size, and download cleanly.',
+            'Switch Country or Language in the header to translate all interface text and convert monetary amounts across 50 international currencies.',
+            'Staff clock-in / clock-out verifies your authorized hospital GPS location and live camera frame prior to duty access.'
+          ]
+        });
+        setExtraRecords([
+          { id: 'GUIDE-1', title: 'Direct Page Navigation & History', summary: 'Use browser Back/Forward or the app Back button to return to exact previous scroll coordinates and filters.', status: 'ACTIVE' },
+          { id: 'GUIDE-2', title: 'Patient Care & Clinical Workflows', summary: 'Doctors, nurses, lab technicians, radiologists, and pharmacists coordinate seamlessly from OPD intake to discharge.', status: 'ACTIVE' },
+          { id: 'GUIDE-3', title: 'Wards, Pharmacy & Billing FX', summary: 'Assign beds, dispense prescriptions (FEFO), and accept cash, card, Mobile Money, or insurance across currencies.', status: 'ACTIVE' },
+          { id: 'GUIDE-4', title: 'HD Video Visits & Attendance Security', summary: 'Connect staff/patients via HD multi-camera rooms and record verified workplace clock-in/clock-out.', status: 'ACTIVE' }
+        ]);
+      } else if (detailType === 'VIEW_SYSTEM_INFORMATION') {
         const [overview, envStatus, intlProfile] = await Promise.all([
           api.getGlobalOverviewStats().catch(() => null),
           api.getEnvironmentInfo().catch(() => null),
@@ -491,6 +509,15 @@ export default function UniversalDetailPage({
           </button>
 
           <button
+            type="button"
+            onClick={() => scrollPageToBottom()}
+            className="btn-outline-gold"
+            style={{ padding: '7px 12px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+          >
+            ↓ Bottom
+          </button>
+
+          <button
             onClick={() => window.print()}
             className="btn-outline-gold"
             style={{ padding: '7px 12px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '6px' }}
@@ -886,6 +913,41 @@ export default function UniversalDetailPage({
           )}
         </div>
       )}
+
+      {/* Footer Back & Scroll Controls for Long Readable Pages */}
+      <div
+        className="glass-panel no-print"
+        style={{
+          padding: '14px 20px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '10px'
+        }}
+      >
+        <button type="button" onClick={onBack} className="btn-gold" style={{ padding: '8px 16px', fontSize: '0.82rem', fontWeight: 800 }}>
+          ← {t('nav.back', 'Back')}
+        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => scrollPageToTop()}
+            className="btn-outline-gold"
+            style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+          >
+            ↑ Back to Top
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="btn-outline-gold"
+            style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+          >
+            <Printer size={14} /> {t('detail.printPage', 'Print Page')}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1072,7 +1134,8 @@ function formatDetailTitle(detailType, moduleKey) {
     VIEW_NOTIFICATIONS: `${moduleKey} — Alerts & Messages`,
     VIEW_APPLICATIONS: `${moduleKey} — Applications & Requests`,
     VIEW_HOSPITAL_INFORMATION: `Hospital Details & Setup`,
-    VIEW_SYSTEM_INFORMATION: `System Health & Data Overview`
+    VIEW_SYSTEM_INFORMATION: `System Health & Data Overview`,
+    VIEW_OPERATING_GUIDE: `${moduleKey} — Operating Guide`
   };
   return map[detailType] || `${moduleKey} — Details`;
 }

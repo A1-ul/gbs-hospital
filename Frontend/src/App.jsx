@@ -14,6 +14,7 @@ import HospitalMembershipCardModal from './components/HospitalMembershipCardModa
 import RolePresentationVoiceAssistant from './components/RolePresentationVoiceAssistant';
 import AttendanceSecurityPanel from './components/AttendanceSecurityPanel';
 import StaffReportingClockInGate from './components/StaffReportingClockInGate';
+import ImagePreviewModal from './components/ImagePreviewModal';
 import { shouldShowPostLoginAttendanceGate } from './utils/attendanceSecurity.helpers';
 
 const MODULE_BACKGROUND_MAP = {
@@ -113,7 +114,9 @@ import {
   saveRouteFallbackSnapshot,
   loadRouteFallbackSnapshot,
   restoreScrollSnapshot,
-  scrollNewPageToTop
+  scrollNewPageToTop,
+  scrollPageToTop,
+  scrollPageToBottom
 } from './services/navigation.manager';
 
 export const SUBSYSTEM_CATEGORIES = {
@@ -213,11 +216,13 @@ function normalizeValidModuleKey(rawKey) {
   return 'OVERVIEW';
 }
 
-function parseUrlRoute(pathname) {
+function parseUrlRoute(pathname, search = '') {
   const clean = (pathname || '/').replace(/\/+$/, '') || '/';
+  const params = new URLSearchParams(search || '');
+  const subTab = params.get('tab') || null;
   // Hidden unlisted Developer Control Center path
   if (/^\/developer-portal(\/.*)?$/i.test(clean)) {
-    return { moduleKey: 'DEVELOPER_PORTAL', detail: null };
+    return { moduleKey: 'DEVELOPER_PORTAL', detail: null, subTab: null };
   }
   // Match /module/:moduleKey/detail/:detailType/:recordId
   const detailMatch = clean.match(/^\/module\/([^/]+)\/detail\/([^/]+)\/(.+)$/);
@@ -225,6 +230,7 @@ function parseUrlRoute(pathname) {
     const validMod = normalizeValidModuleKey(decodeURIComponent(detailMatch[1]));
     return {
       moduleKey: validMod,
+      subTab,
       detail: {
         moduleKey: validMod,
         detailType: decodeURIComponent(detailMatch[2]),
@@ -236,10 +242,11 @@ function parseUrlRoute(pathname) {
   if (modMatch) {
     return {
       moduleKey: normalizeValidModuleKey(decodeURIComponent(modMatch[1])),
+      subTab,
       detail: null
     };
   }
-  return { moduleKey: 'OVERVIEW', detail: null };
+  return { moduleKey: 'OVERVIEW', subTab, detail: null };
 }
 
 function getDefaultModuleForRole(role) {
@@ -261,13 +268,14 @@ function getDefaultModuleForRole(role) {
 
 export default function App() {
   const { t, activeCountry, activeLanguage } = useLocale();
-  const initialRoute = typeof window !== 'undefined' ? parseUrlRoute(window.location.pathname) : { moduleKey: 'OVERVIEW', detail: null };
+  const initialRoute = typeof window !== 'undefined'
+    ? parseUrlRoute(window.location.pathname, window.location.search)
+    : { moduleKey: 'OVERVIEW', detail: null, subTab: null };
 
   const [currentRole, setCurrentRole] = useState('ADMINISTRATOR');
   const [loginModalRole, setLoginModalRole] = useState('DOCTOR');
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
-  const [showOperatingGuide, setShowOperatingGuide] = useState(false);
   const [showVoiceGuideModal, setShowVoiceGuideModal] = useState(false);
   const [showAllTabsModal, setShowAllTabsModal] = useState(false);
   const [showCallCenter, setShowCallCenter] = useState(false);
@@ -285,6 +293,7 @@ export default function App() {
     retryFn: null,
   });
   const [activeModule, setActiveModuleState] = useState(initialRoute.moduleKey);
+  const [activeSubTab, setActiveSubTab] = useState(initialRoute.subTab || null);
   const [activeDetail, setActiveDetail] = useState(initialRoute.detail);
   const [subsystemCategory, setSubsystemCategory] = useState('ALL');
   const [overviewStaffCategory, setOverviewStaffCategory] = useState('ALL');
@@ -295,6 +304,7 @@ export default function App() {
   const roleNavDepthRef = useRef({});
   const navStateRef = useRef({
     activeModule: initialRoute.moduleKey,
+    activeSubTab: initialRoute.subTab || null,
     activeDetail: initialRoute.detail,
     currentRole: 'ADMINISTRATOR',
     subsystemCategory: 'ALL',
@@ -304,6 +314,7 @@ export default function App() {
 
   navStateRef.current = {
     activeModule,
+    activeSubTab,
     activeDetail,
     currentRole,
     currentUser,
@@ -493,17 +504,19 @@ export default function App() {
       subsystemCategory: snap.subsystemCategory,
       overviewStaffCategory: snap.overviewStaffCategory,
       overviewModuleCategory: snap.overviewModuleCategory,
+      subTab: snap.activeSubTab,
       role: snap.currentRole
     });
     saveScrollSnapshot(outgoingKey, scrollSnapshot);
     if (typeof window !== 'undefined') {
-      saveRouteFallbackSnapshot(window.location.pathname || '/', scrollSnapshot);
+      saveRouteFallbackSnapshot((window.location.pathname + window.location.search) || '/', scrollSnapshot);
       const existingState = window.history.state || {};
       window.history.replaceState(
         {
           ...existingState,
           navKey: outgoingKey,
           moduleKey: snap.activeModule,
+          subTab: snap.activeSubTab,
           detail: snap.activeDetail,
           role: snap.currentRole,
           isAppEntry: true,
@@ -519,14 +532,19 @@ export default function App() {
   const setActiveModule = (moduleKey, navOptions = {}) => {
     const prev = navStateRef.current;
     const nextRole = navOptions.role || prev.currentRole;
-    const targetUrl = moduleKey === 'OVERVIEW' ? '/' : `/module/${encodeURIComponent(moduleKey)}`;
+    const nextSubTab = navOptions.subTab !== undefined ? (navOptions.subTab || null) : null;
+    const basePath = moduleKey === 'OVERVIEW' ? '/' : `/module/${encodeURIComponent(moduleKey)}`;
+    const targetUrl = nextSubTab && !isDeveloperRoute(moduleKey)
+      ? `${basePath}?tab=${encodeURIComponent(nextSubTab)}`
+      : basePath;
 
     if (
       prev.activeModule === moduleKey &&
+      prev.activeSubTab === nextSubTab &&
       prev.currentRole === nextRole &&
       !prev.activeDetail &&
       typeof window !== 'undefined' &&
-      window.location.pathname === targetUrl
+      (window.location.pathname + window.location.search) === targetUrl
     ) {
       return;
     }
@@ -541,11 +559,12 @@ export default function App() {
     roleNavDepthRef.current[nextRole] = (roleNavDepthRef.current[nextRole] || 0) + 1;
 
     setActiveDetail(null);
+    setActiveSubTab(nextSubTab);
     setActiveModuleState(moduleKey);
 
     if (typeof window !== 'undefined') {
       if (
-        window.location.pathname !== targetUrl ||
+        (window.location.pathname + window.location.search) !== targetUrl ||
         window.history.state?.detail ||
         prev.currentRole !== nextRole
       ) {
@@ -553,6 +572,7 @@ export default function App() {
           {
             navKey: nextNavKey,
             moduleKey,
+            subTab: nextSubTab,
             detail: null,
             role: nextRole,
             isAppEntry: true,
@@ -720,11 +740,12 @@ export default function App() {
     // Stamp the initial entry with a navKey without altering URL or creating duplicate history
     const initState = window.history.state;
     if (!initState || !initState.navKey) {
-      const parsed = parseUrlRoute(window.location.pathname);
+      const parsed = parseUrlRoute(window.location.pathname, window.location.search);
       window.history.replaceState(
         {
           navKey: currentNavKeyRef.current,
           moduleKey: parsed.moduleKey,
+          subTab: parsed.subTab,
           detail: parsed.detail,
           role: navStateRef.current.currentRole,
           isAppEntry: true,
@@ -746,19 +767,24 @@ export default function App() {
           subsystemCategory: leaving.subsystemCategory,
           overviewStaffCategory: leaving.overviewStaffCategory,
           overviewModuleCategory: leaving.overviewModuleCategory,
+          subTab: leaving.activeSubTab,
           role: leaving.currentRole
         });
         saveScrollSnapshot(currentNavKeyRef.current, leavingSnap);
-        const leavingPath = leaving.activeDetail
+        const leavingBase = leaving.activeDetail
           ? `/module/${encodeURIComponent(leaving.activeDetail.moduleKey || leaving.activeModule)}/detail/${encodeURIComponent(leaving.activeDetail.detailType)}/${encodeURIComponent(leaving.activeDetail.recordId)}`
           : (leaving.activeModule === 'OVERVIEW' ? '/' : `/module/${encodeURIComponent(leaving.activeModule)}`);
+        const leavingPath = !leaving.activeDetail && leaving.activeSubTab
+          ? `${leavingBase}?tab=${encodeURIComponent(leaving.activeSubTab)}`
+          : leavingBase;
         saveRouteFallbackSnapshot(leavingPath, leavingSnap);
       }
 
       const st = event.state;
-      const parsed = parseUrlRoute(window.location.pathname);
+      const parsed = parseUrlRoute(window.location.pathname, window.location.search);
       const targetMod = (st && st.moduleKey) ? normalizeValidModuleKey(st.moduleKey) : parsed.moduleKey;
       const targetDetail = (st && st.detail !== undefined) ? st.detail : parsed.detail;
+      const targetSubTab = st && st.subTab !== undefined ? st.subTab : parsed.subTab;
       const targetKey = (st && st.navKey) ? st.navKey : generateNavKey('pop');
 
       currentNavKeyRef.current = targetKey;
@@ -767,11 +793,12 @@ export default function App() {
         : Math.max(0, navDepthRef.current - 1);
 
       setActiveModuleState(targetMod);
+      setActiveSubTab(targetSubTab || null);
       setActiveDetail(targetDetail || null);
 
       // Exclude Developer Dashboard from scroll/context restoration overrides
       if (!isDeveloperRoute(targetMod)) {
-        const savedSnap = loadScrollSnapshot(targetKey) || loadRouteFallbackSnapshot(window.location.pathname || '/');
+        const savedSnap = loadScrollSnapshot(targetKey) || loadRouteFallbackSnapshot((window.location.pathname + window.location.search) || '/');
         const restoredRole = st?.role || savedSnap?.context?.role;
         const activeUser = leaving.currentUser;
         const canRestoreRole =
@@ -1273,20 +1300,37 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setShowOperatingGuide((prev) => !prev)}
+                onClick={() => openDetailPage({
+                  detailType: 'VIEW_OPERATING_GUIDE',
+                  moduleKey: activeModule,
+                  recordId: 'guide',
+                  title: `${activeModule} — Step-by-Step Operating Guide`
+                })}
                 className="btn-outline-gold"
                 style={{ padding: '3px 10px', fontSize: '0.74rem' }}
               >
                 📖 {t('nav.quickGuide', 'Quick Guide')}
               </button>
-              <button
-                type="button"
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="btn-outline-gold"
-                style={{ padding: '3px 10px', fontSize: '0.74rem' }}
-              >
-                ↑ {t('nav.top', 'Top')}
-              </button>
+              {!isDeveloperRoute(activeModule) && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => scrollPageToTop()}
+                    className="btn-outline-gold"
+                    style={{ padding: '3px 10px', fontSize: '0.74rem' }}
+                  >
+                    ↑ {t('nav.top', 'Top')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollPageToBottom()}
+                    className="btn-outline-gold"
+                    style={{ padding: '3px 10px', fontSize: '0.74rem' }}
+                  >
+                    ↓ {t('nav.bottom', 'Bottom')}
+                  </button>
+                </>
+              )}
               <span>{t('nav.env', 'Env')}:</span>
               <span style={{ color: activeEnvironment === 'PRODUCTION' ? '#22c55e' : '#38bdf8', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', border: '1px solid currentColor' }}>
                 {activeEnvironment}
@@ -1346,21 +1390,51 @@ export default function App() {
           </div>
         </div>
 
-        {showOperatingGuide && (
-          <div className="glass-panel" style={{ padding: '16px 20px', marginBottom: '14px', border: '1px solid var(--gold-400)', background: 'rgba(11, 23, 44, 0.96)', fontSize: '0.84rem', color: '#e5e7eb' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <strong style={{ color: 'var(--gold-400)', fontSize: '0.94rem' }}>
-                How to Use GBS Hospital System ({currentRole.replace(/_/g, ' ')})
-              </strong>
-              <button type="button" onClick={() => setShowOperatingGuide(false)} className="btn-outline-gold" style={{ padding: '3px 10px', fontSize: '0.74rem' }}>
-                Close Guide
+        {activeSubTab && !activeDetail && !isDeveloperRoute(activeModule) && (
+          <div
+            className="glass-panel"
+            style={{
+              padding: '12px 18px',
+              marginBottom: '14px',
+              border: '1px solid var(--gold-400)',
+              background: 'rgba(11, 23, 44, 0.92)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <button type="button" onClick={handleNavigateBack} className="btn-gold" style={{ padding: '4px 12px', fontSize: '0.76rem' }}>
+                ← {t('nav.back', 'Back')}
               </button>
+              <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#E7CF88' }}>
+                Active Tab Page: {activeSubTab}
+              </span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px', color: 'var(--text-muted)' }}>
-              <div>• <strong>Open Full Pages Anytime:</strong> Click any <em>Details, Profile, Records, Reports, or Summary Card</em> to open a full view, and click <strong>Back</strong> when finished.</div>
-              <div>• <strong>Patient Care & Orders:</strong> Doctors and nurses can check in patients, record vital signs, save diagnosis notes, and send orders directly to Lab, Pharmacy, or Scans.</div>
-              <div>• <strong>Wards, Medicine & Billing:</strong> Assign patients to open beds, hand out prescribed medicine safely, and record patient cash, card, Mobile Money, or insurance payments.</div>
-              <div>• <strong>Right Access for Each Team:</strong> Sign in with your staff role so you see the exact tools built for your daily work safely.</div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => openDetailPage({
+                  detailType: 'VIEW_RECORDS',
+                  moduleKey: activeModule,
+                  recordId: String(activeSubTab).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                  title: `${activeModule} — ${activeSubTab}`
+                })}
+                className="btn-outline-gold"
+                style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+              >
+                Open Dedicated Page
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveModule(activeModule, { subTab: null })}
+                className="btn-outline-gold"
+                style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+              >
+                Show All Sections
+              </button>
             </div>
           </div>
         )}
@@ -1956,9 +2030,9 @@ export default function App() {
         isOpen={showAllTabsModal}
         onClose={() => setShowAllTabsModal(false)}
         activeModule={activeModule}
-        onSelectModule={(modKey) => {
+        onSelectModule={(modKey, navOpts = {}) => {
           setSubsystemCategory('ALL');
-          setActiveModule(modKey);
+          setActiveModule(modKey, navOpts);
         }}
         roles={ROLES}
         currentRole={currentRole}
@@ -2106,6 +2180,59 @@ export default function App() {
         currentRole={currentRole}
         onAttendanceUpdated={() => refreshAttendanceGateStatus(currentUser)}
       />
+
+      {/* Global Non-Developer Sticky Footer Scroll & Back Controls */}
+      {!isDeveloperRoute(activeModule) && (
+        <div
+          className="no-print"
+          style={{
+            position: 'fixed',
+            bottom: '16px',
+            right: '16px',
+            zIndex: 85,
+            display: 'flex',
+            gap: '6px',
+            padding: '6px 8px',
+            borderRadius: '999px',
+            background: 'rgba(9, 24, 48, 0.92)',
+            border: '1px solid rgba(194, 155, 79, 0.55)',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)'
+          }}
+        >
+          {(activeDetail || activeModule !== 'OVERVIEW') && (
+            <button
+              type="button"
+              onClick={handleNavigateBack}
+              className="btn-gold"
+              style={{ padding: '4px 10px', fontSize: '0.72rem', borderRadius: '999px' }}
+              aria-label="Back to previous page"
+            >
+              ← {t('nav.back', 'Back')}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => scrollPageToTop()}
+            className="btn-outline-gold"
+            style={{ padding: '4px 10px', fontSize: '0.72rem', borderRadius: '999px' }}
+            aria-label="Scroll to top of page"
+          >
+            ↑ Top
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollPageToBottom()}
+            className="btn-outline-gold"
+            style={{ padding: '4px 10px', fontSize: '0.72rem', borderRadius: '999px' }}
+            aria-label="Scroll to bottom of page"
+          >
+            ↓ Bottom
+          </button>
+        </div>
+      )}
+
+      {/* Global Click-to-Preview Image Lightbox */}
+      <ImagePreviewModal />
 
       {/* Central GBS System Feedback Brain */}
       <SystemFeedbackBrain currentRole={currentRole} activeModule={activeModule} />

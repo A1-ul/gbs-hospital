@@ -94,10 +94,40 @@ async function updateProfile(req, res, next) {
     }
 }
 
+function getExchangeRates(req, res, next) {
+    try {
+        const result = internationalService.getExchangeRates({ base: req.query.base });
+        return res.rcceSuccess("SUCCESS", result, {
+            httpStatus: 200,
+            message: `International exchange rates retrieved (base: ${result.baseCurrency})`
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+function convertCurrency(req, res, next) {
+    try {
+        const result = internationalService.convertCurrency({
+            amount: req.query.amount ?? 0,
+            from: req.query.from || "GHS",
+            to: req.query.to || "USD"
+        });
+        return res.rcceSuccess("SUCCESS", result, {
+            httpStatus: 200,
+            message: `Converted ${result.amount} ${result.fromCurrency} to ${result.convertedAmount} ${result.toCurrency}`
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
 module.exports = {
     getCountries,
     getCountryByCode,
     getLanguages,
     getProfile,
-    updateProfile
+    updateProfile,
+    getExchangeRates,
+    convertCurrency
 };
